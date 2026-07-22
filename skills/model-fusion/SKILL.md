@@ -74,7 +74,7 @@ tasks:
 
 Use the synthesizer's declared output schema as the single schema source. Capture the synthesis item identity. A settled success or failure may return inline; a synthesizer spawn acknowledgement is not a result. Retain any job ID and wait for its `async-result` delivery. Do not render until a settled synthesizer result arrives, and do not issue another `task` call to poll, retry, or check settlement.
 
-Before rendering, compare the settled synthesis with both named source results. As a semantic postcondition, every substantive role-specific or conflicting item must appear in the matching `architect_only` or `builder_only` list or in `rejected` with a reason and the correct `source` provenance. Consensus items must be supported by both inputs. A rejected item's `source` must be `architect` when only the architect supplied the claim, `builder` when only the builder supplied it, and `both` when both supplied it. Treat any synthesis that violates this postcondition as invalid; never repair, complete, or reclassify it on the host.
+Before rendering, compare the settled synthesis with both named source results. As a semantic postcondition, every substantive role-specific or conflicting item must appear in the matching `architect_only` or `builder_only` list or in `rejected` with a reason and the correct `source` provenance. Consensus items must be supported by both inputs. A consensus claim that lacks support in one or both named inputs is invalid and uses the diagnostic-only `unsupported` category; this includes claims supported by neither input. This evidence category does not change the synthesizer `rejected.source` schema, which remains `architect | builder | both`. A rejected item's `source` must be `architect` when only the architect supplied the claim, `builder` when only the builder supplied it, and `both` when both supplied it. Treat any synthesis that violates this postcondition as invalid; never repair, complete, or reclassify it on the host.
 
 For an actual failed or invalid strict task result, render exactly this order:
 
@@ -103,7 +103,7 @@ BUILDER — gpt-5.6-sol
 <intact Builder Stage 1 report>
 ```
 
-Render one evidence bullet for every concrete missing or misattributed claim. Use the stable claim identifier when the source report provides one; otherwise use the exact claim string. Prefix it with the expected source. Remove only exact duplicate bullets. Sort first by expected source in `architect`, `builder`, `both` order and then lexicographically by the displayed identifier or claim string.
+Render one evidence bullet for every concrete missing, misattributed, or unsupported claim. Missing or misattributed one-sided claims continue to use `architect`, `builder`, or `both` as their expected source. For those categories, use the stable claim identifier when the source report provides one; otherwise use the exact claim string. For an unsupported consensus claim, use its exact text and render the bullet exactly as `- unsupported: <exact consensus claim text>`. Remove only exact duplicate bullets. Sort categories in `architect`, `builder`, `both`, `unsupported` order. After removing exact duplicate bullets, sort within each category lexicographically by exact claim text.
 
 Keep both Stage 1 reports unchanged in both paths. Do not retry, repair, or author a host synthesis. Do not replace the synthesizer.
 

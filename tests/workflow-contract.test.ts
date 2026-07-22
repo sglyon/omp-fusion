@@ -255,10 +255,27 @@ ARCHITECT — claude-fable-5
 
 BUILDER — gpt-5.6-sol
 <intact Builder Stage 1 report>`);
-    expect(skill).toContain(
-      "Sort first by expected source in `architect`, `builder`, `both` order and then lexicographically",
-    );
     expect(skill).toContain("Do not retry, repair, or author a host synthesis");
+  });
+
+  test("fusion classifies unsupported consensus evidence deterministically", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+
+    expect(skill).toContain("diagnostic-only `unsupported` category");
+    expect(skill).toContain("consensus claim that lacks support in one or both named inputs");
+    expect(skill).toContain("claims supported by neither input");
+    expect(skill).toContain("does not change the synthesizer `rejected.source` schema");
+    expect(skill).toContain("`architect | builder | both`");
+    expect(skill).toContain("`- unsupported: <exact consensus claim text>`");
+    expect(skill).toContain(
+      "Missing or misattributed one-sided claims continue to use `architect`, `builder`, or `both`",
+    );
+    expect(skill).toContain(
+      "Sort categories in `architect`, `builder`, `both`, `unsupported` order",
+    );
+    expect(skill).toContain(
+      "After removing exact duplicate bullets, sort within each category lexicographically by exact claim text",
+    );
   });
 
   test("fusion renders the complete attributed synthesis", async () => {

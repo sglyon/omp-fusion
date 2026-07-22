@@ -268,3 +268,40 @@ Observed evidence:
 - The strict synthesis returned three rejected objects, each with exact `{ source, claim, reason }` fields: two used `source: "both"` and one used `source: "architect"`.
 - Final output rendered all six headings in order and retained the rejected sources as `[both]` and `[architect]`.
 - `git status --short` in the disposable fixture was empty after the run.
+
+## Final contract fix — unsupported consensus evidence
+
+### RED
+
+Added the focused unsupported-consensus diagnostic assertions first. The narrow run failed on the absent diagnostic-only category:
+
+```text
+bun test tests/workflow-contract.test.ts
+
+18 pass
+1 fail
+123 expect() calls
+Ran 19 tests across 1 file. [19.00ms]
+```
+
+### GREEN
+
+After adding the declarative contract, both required runs passed:
+
+```text
+bun test tests/workflow-contract.test.ts
+
+19 pass
+0 fail
+130 expect() calls
+Ran 19 tests across 1 file. [25.00ms]
+```
+
+```text
+bun test
+
+23 pass
+0 fail
+183 expect() calls
+Ran 23 tests across 2 files. [22.00ms]
+```
