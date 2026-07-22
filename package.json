@@ -1,0 +1,19 @@
+{
+  "name": "@sglyon/omp-fusion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "omp": {
+    "name": "OMP Fusion",
+    "version": "0.1.0",
+    "description": "Native multi-model opinion, fusion, and independent validation workflows for Oh My Pi.",
+    "commands": [
+      "commands/opinion.md",
+      "commands/fusion.md",
+      "commands/auto-validate.md"
+    ]
+  }
+}
