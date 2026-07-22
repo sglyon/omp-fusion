@@ -52,6 +52,27 @@ Ran 62 tests across 2 files.
 
 Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
 
+Polarity hardening RED, after adding direct allowed/prohibited detector tables:
+
+```text
+61 pass
+2 fail
+647 expect() calls
+Ran 63 tests across 2 files.
+```
+
+Both failures were the expected false-green for `Native replyTo must not be omitted.`
+
+Polarity hardening GREEN, after replacing broad token negation with explicit mandatory-absence matching and narrow supplemental exemptions:
+
+```text
+63 pass
+0 fail
+709 expect() calls
+Ran 63 tests across 2 files.
+```
+
+
 ## Scope and review
 
-Changed only the two focused contract tests, the boardroom and debate skills, the chair, three board members, two debate advocates, debate judge, and this ignored report. Existing unrelated task reports were left untouched. The regression suite now checks the exact ordered envelope and availability-gated supplemental-native rule in every affected role, detects case-insensitive mandatory-native authority or requirement claims independent of backticks and word order, and enforces board notice correlation plus explicit violation attribution. A focused stale-language audit found no positive mandatory or authoritative native-reply language in affected product files; remaining matches are explicitly negated by the required supplemental-only rule. Exact addressing, bounded rounds, failure preservation, strict schemas, and the single-writer/read-only boundaries remain unchanged.
+Changed only the two focused contract tests, the boardroom and debate skills, the chair, three board members, two debate advocates, debate judge, and this ignored report. Existing unrelated task reports were left untouched. The regression suite now checks the exact ordered envelope and availability-gated supplemental-native rule in every affected role, detects case-insensitive mandatory-native claims with polarity-aware handling of `must not be omitted/missing/absent` and `is not optional`, permits only narrow supplemental negations such as `must not be required/authoritative`, and enforces board notice correlation plus explicit violation attribution. A focused stale-language audit found no positive mandatory or authoritative native-reply language in affected product files; remaining matches are explicitly negated by the required supplemental-only rule. Exact addressing, bounded rounds, failure preservation, strict schemas, and the single-writer/read-only boundaries remain unchanged.

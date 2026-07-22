@@ -743,12 +743,41 @@ TO <exact-agent-id>
           /\b(?:authoritative|authority|required|requires?|mandatory|must|exact(?:ly)? match|barrier)\b/.test(
             normalized,
           );
-        const negatesMandate =
-          /\b(?:never|not|no|optional|non authoritative|supplemental only)\b/.test(
+        const prohibitsAbsence =
+          /\b(?:(?:must|should|may|can) (?:not|never) be|(?:is|are) (?:not|never)) (?:omitted|missing|absent|optional)\b/.test(
             normalized,
           );
-        return namesNativeId && makesMandatory && !negatesMandate;
+        const negatesMandate =
+          /\b(?:supplemental only|non authoritative)\b/.test(normalized) ||
+          /\bnever\b.*\b(?:require|treat)\b/.test(normalized) ||
+          /\b(?:(?:must|should|may|can) not be|(?:is|are) not) (?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
+            normalized,
+          ) ||
+          /\bno native (?:replyto|message id) (?:is |are )?(?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
+            normalized,
+          );
+        return (
+          namesNativeId &&
+          (prohibitsAbsence || (makesMandatory && !negatesMandate))
+        );
       });
+    const nativeClaimCases = [
+      ["Native replyTo is required.", true],
+      ["Native replyTo must not be omitted.", true],
+      ["Native message ID must not be missing.", true],
+      ["Native replyTo must not be absent.", true],
+      ["Native message ID is not optional.", true],
+      ["Native replyTo must not be required.", false],
+      ["Native message ID must not be authoritative.", false],
+      ["Never require a native message ID.", false],
+      ["Native replyTo is optional.", false],
+      ["Native replyTo is supplemental only.", false],
+    ] as const;
+
+    for (const [claim, prohibited] of nativeClaimCases) {
+      expect(mandatoryNativeClaims(claim), claim).toHaveLength(prohibited ? 1 : 0);
+    }
+
 
     for (const name of boardNames) {
       const body = byName.get(name)?.body ?? "";
