@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dir, "..");
 const canonicalNativeIdRule =
   "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
 const nativeIdMention =
-  /native[^a-z0-9]*(?:replyto|message[^a-z0-9]*id)/i;
+  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)/i;
 
 function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
   expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
@@ -680,6 +680,15 @@ function tools(frontmatter: Record<string, unknown>) {
 }
 
 describe("fusion agents", () => {
+  test("rejects plural native-ID claims beside the canonical rule", () => {
+    expect(() =>
+      expectOnlyCanonicalNativeIdRule(
+        `${canonicalNativeIdRule} Native IDs are required but must not be authoritative.`,
+        "plural native IDs",
+      ),
+    ).toThrow();
+  });
+
   test("contain exactly the thirteen named agent documents", async () => {
     const docs = await agentDocs();
     const names = docs.map(doc => doc.frontmatter.name);

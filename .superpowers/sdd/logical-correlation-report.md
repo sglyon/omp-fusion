@@ -92,8 +92,32 @@ Ran 63 tests across 2 files.
 
 Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
 
+Plural closed-rule RED, after adding direct `Native IDs are required but must not be authoritative.` regressions:
+
+```text
+62 pass
+2 fail
+704 expect() calls
+Ran 64 tests across 2 files.
+```
+
+Both failures were the expected false-green for the plural direct native-ID wording.
+
+Plural closed-rule GREEN, after closing the detector over singular and plural direct native ID and native message ID forms:
+
+```text
+64 pass
+0 fail
+704 expect() calls
+Ran 64 tests across 2 files.
+```
+
+Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
+
 
 
 ## Scope and review
 
 Changed only the two focused contract tests, the boardroom and debate skills, the chair, three board members, two debate advocates, debate judge, and this ignored report across the complete logical-correlation cutover. Existing unrelated task reports were left untouched. The final regression contract requires exactly one identical canonical supplemental-native rule in every affected role and both skills, removes that exact occurrence once, and rejects any remaining case-insensitive `native replyTo` or `native message ID` mention regardless of intervening punctuation or backticks. The speculative natural-language polarity grammar and its table cases have been deleted. The focused closed-rule change modified no product files. Exact addressing, bounded rounds, failure preservation, strict schemas, and the single-writer/read-only boundaries remain unchanged.
+
+The plural hardening also rejects direct case-insensitive `native ID`, `native IDs`, `native message ID`, and `native message IDs` forms after stripping the one canonical sentence. The debate judge envelope now describes any tool-exposed supplemental values generically as correlation metadata, without a second native-ID mention.
