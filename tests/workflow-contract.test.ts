@@ -202,21 +202,63 @@ Read and follow \`skill://model-opinion\` for this request:
       expect(contract).toContain("Consensus items must be supported by both inputs");
     }
     expect(skill).toContain("Treat any synthesis that violates this postcondition as invalid");
-    expect(skill).toContain("synthesis failure path");
   });
 
-  test("fusion renders synthesis failure in the exact attributed order", async () => {
+  test("fusion preserves exact rejected-claim source attribution", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+    const synthesizer = await text("agents/omp-fusion-synthesizer.md");
+    const output = frontmatter(synthesizer).output as {
+      properties: { rejected: { items: object } };
+    };
+
+    expect(output.properties.rejected.items).toEqual({
+      type: "object",
+      required: ["source", "claim", "reason"],
+      properties: {
+        source: { type: "string", enum: ["architect", "builder", "both"] },
+        claim: { type: "string" },
+        reason: { type: "string" },
+      },
+    });
+    const metadata = frontmatter(synthesizer);
+    expect(metadata.description).toContain("original request supplied in the task");
+    expect(metadata.description).toContain("architect and builder assessments supplied in context");
+    expect(synthesizer).toContain("correct `source` provenance");
+    expect(skill).toContain("correct `source` provenance");
+    expect(skill).toContain("`[<source>] <claim> — <reason>`");
+  });
+
+  test("fusion renders an actual synthesis task failure in exact attributed order", async () => {
     const skill = await text("skills/model-fusion/SKILL.md");
 
+    expect(skill).toContain("actual failed or invalid strict task result");
     expect(skill).toContain(`SYNTHESIS — claude-fable-5
-<tool-reported failure>
+<exact tool-reported failure>
 
 ARCHITECT — claude-fable-5
 <intact Architect Stage 1 report>
 
 BUILDER — gpt-5.6-sol
 <intact Builder Stage 1 report>`);
-    expect(skill).toContain("Do not retry or author a host synthesis");
+    expect(skill).toContain("Do not retry, repair, or author a host synthesis");
+  });
+
+  test("fusion renders semantic attribution violations with a deterministic claim list", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+
+    expect(skill).toContain(`SYNTHESIS — claude-fable-5
+INVALID SYNTHESIS — attribution postcondition violated
+- <expected source>: <claim identifier if present, otherwise exact claim string>
+
+ARCHITECT — claude-fable-5
+<intact Architect Stage 1 report>
+
+BUILDER — gpt-5.6-sol
+<intact Builder Stage 1 report>`);
+    expect(skill).toContain(
+      "Sort first by expected source in `architect`, `builder`, `both` order and then lexicographically",
+    );
+    expect(skill).toContain("Do not retry, repair, or author a host synthesis");
   });
 
   test("fusion renders the complete attributed synthesis", async () => {
@@ -244,9 +286,12 @@ BUILDER — gpt-5.6-sol
 
     expect(metadata.name).toBe("model-fusion");
     expect(metadata.description).toContain("/fusion");
-    expect(metadata.description).toContain("fuse model perspectives");
+    expect(metadata.description).toContain("compare or reconcile Fable architecture with Sol execution analysis");
+    expect(metadata.description).toContain("fused perspectives");
     expect(metadata.description).toContain("attributed synthesis");
     expect(metadata.description).toContain("consensus/divergence decision");
+    expect(metadata.description).toContain("dissent");
+    expect(metadata.description).toContain("rejected claims");
   });
 
   test("fusion command is a thin skill adapter", async () => {

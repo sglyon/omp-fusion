@@ -58,8 +58,9 @@ const expectedOutputs: Record<FusionAgentName, object> = {
         type: "array",
         items: {
           type: "object",
-          required: ["claim", "reason"],
+          required: ["source", "claim", "reason"],
           properties: {
+            source: { type: "string", enum: ["architect", "builder", "both"] },
             claim: { type: "string" },
             reason: { type: "string" },
           },

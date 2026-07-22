@@ -1,6 +1,6 @@
 ---
 name: model-fusion
-description: This skill should be used when the user invokes "/fusion", asks to "fuse model perspectives", requests an "attributed synthesis", or wants a "consensus/divergence decision" from architecture and execution analysis.
+description: This skill should be used when the user invokes "/fusion", asks to compare or reconcile Fable architecture with Sol execution analysis, requests "fused perspectives" or an "attributed synthesis", or wants an attributed "consensus/divergence decision" that preserves dissent and rejected claims.
 ---
 
 # Model Fusion
@@ -74,13 +74,13 @@ tasks:
 
 Use the synthesizer's declared output schema as the single schema source. Capture the synthesis item identity. A settled success or failure may return inline; a synthesizer spawn acknowledgement is not a result. Retain any job ID and wait for its `async-result` delivery. Do not render until a settled synthesizer result arrives, and do not issue another `task` call to poll, retry, or check settlement.
 
-Before rendering, compare the settled synthesis with both named source results. As a semantic postcondition, every substantive role-specific or conflicting item must appear in the matching `architect_only` or `builder_only` list or in `rejected` with a reason. Consensus items must be supported by both inputs. Treat any synthesis that violates this postcondition as invalid and follow the synthesis failure path; never repair, complete, or reclassify it on the host.
+Before rendering, compare the settled synthesis with both named source results. As a semantic postcondition, every substantive role-specific or conflicting item must appear in the matching `architect_only` or `builder_only` list or in `rejected` with a reason and the correct `source` provenance. Consensus items must be supported by both inputs. A rejected item's `source` must be `architect` when only the architect supplied the claim, `builder` when only the builder supplied it, and `both` when both supplied it. Treat any synthesis that violates this postcondition as invalid; never repair, complete, or reclassify it on the host.
 
-If synthesis fails or is invalid, render exactly this order:
+For an actual failed or invalid strict task result, render exactly this order:
 
 ```text
 SYNTHESIS — claude-fable-5
-<tool-reported failure>
+<exact tool-reported failure>
 
 ARCHITECT — claude-fable-5
 <intact Architect Stage 1 report>
@@ -89,7 +89,23 @@ BUILDER — gpt-5.6-sol
 <intact Builder Stage 1 report>
 ```
 
-Keep both Stage 1 reports unchanged. Do not retry or author a host synthesis. Do not replace the synthesizer.
+For a schema-valid settled result that violates the semantic attribution postcondition, render exactly this order:
+
+```text
+SYNTHESIS — claude-fable-5
+INVALID SYNTHESIS — attribution postcondition violated
+- <expected source>: <claim identifier if present, otherwise exact claim string>
+
+ARCHITECT — claude-fable-5
+<intact Architect Stage 1 report>
+
+BUILDER — gpt-5.6-sol
+<intact Builder Stage 1 report>
+```
+
+Render one evidence bullet for every concrete missing or misattributed claim. Use the stable claim identifier when the source report provides one; otherwise use the exact claim string. Prefix it with the expected source. Remove only exact duplicate bullets. Sort first by expected source in `architect`, `builder`, `both` order and then lexicographically by the displayed identifier or claim string.
+
+Keep both Stage 1 reports unchanged in both paths. Do not retry, repair, or author a host synthesis. Do not replace the synthesizer.
 
 ## Successful output
 
@@ -104,6 +120,6 @@ Rejected
 Next actions
 ```
 
-Render `decision` under `Decision`. Render `consensus`, `architect_only`, `builder_only`, and `next_actions` as bullet lists. Under `Rejected`, render every object as its `claim` together with its `reason`.
+Render `decision` under `Decision`. Render `consensus`, `architect_only`, `builder_only`, and `next_actions` as bullet lists. Under `Rejected`, render every object as `[<source>] <claim> — <reason>`, retaining its declared source exactly as `architect`, `builder`, or `both`.
 
-Always preserve every one-sided finding returned in `architect_only` or `builder_only`, even when it does not support the final decision. Preserve every rejected claim with its reason. Do not erase, merge, reclassify, reorder, or silently omit dissent, uncertainty, one-sided material, or rejected claims while rendering.
+Always preserve every one-sided finding returned in `architect_only` or `builder_only`, even when it does not support the final decision. Preserve every rejected claim with its source and reason. Do not erase, merge, reclassify, reorder, or silently omit dissent, uncertainty, one-sided material, or rejected claims while rendering.

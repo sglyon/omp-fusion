@@ -126,9 +126,9 @@ The accepted Task 4 findings were fixed without removing `schemaMode: "strict"`:
 
 - Stage 1 results now cross the barrier only in `{ architect: <exact architect result>, builder: <exact builder result> }`; both the workflow and synthesizer contracts require each source result exactly once and unchanged, with role attribution independent of list ordering.
 - The fresh synthesizer receives the unchanged original request as its task and only the named envelope as context.
-- Both contracts require every substantive one-sided or conflicting item to be accounted for in its matching role list or in `rejected` with a reason, and require every consensus item to have support in both inputs.
-- Invalid synthesis uses the same failure path as a failed synthesis: `SYNTHESIS — claude-fable-5`, tool-reported failure, intact Architect report, then intact Builder report, with no retry or host synthesis.
-- Workflow tests cover the named envelope, literal single occurrence of the exact envelope shape in each contract, unchanged/exact-once requirements, ordering-independent attribution, semantic postcondition, and exact failure layout.
+- Both contracts require every substantive one-sided or conflicting item to be accounted for in its matching role list or in `rejected` with a reason and source provenance, and require every consensus item to have support in both inputs.
+- Synthesis failure evidence always preserves the synthesis heading and intact Architect/Builder reports; the remaining review fix below splits actual strict-task failures (exact tool-reported failure) from schema-valid semantic violations (literal invalid marker plus deterministic claim evidence), with no retry, repair, or host synthesis.
+- Workflow tests cover the named envelope, literal single occurrence of the exact envelope shape in each contract, unchanged/exact-once requirements, ordering-independent attribution, semantic postcondition, rejected provenance, and both exact failure layouts.
 
 ### Review-fix RED
 
@@ -184,3 +184,87 @@ Observed evidence from the complete 4,331-event JSON trace:
 - `FusionSynthesis` returned a tool-reported `reasoning_extraction` refusal after `3.2s`. The host did not retry or synthesize. It rendered `SYNTHESIS — claude-fable-5` and the refusal first, followed by the Architect then Builder reports; both rendered JSON reports parsed deeply equal to their delivered Stage 1 source results.
 - `git status --short` in the fixture was empty after the run, proving no tracked or untracked fixture mutation.
 - Optional `skill-reviewer` and `plugin-validator` reruns again failed to start with `No model selected`; direct contract and live trace verification were unaffected.
+
+## Remaining review fix — rejected-claim attribution and split failure evidence
+
+### Exact contract
+
+- Every synthesizer `rejected` item now has the exact required shape `{ source, claim, reason }`; `source` is a string enum of `architect | builder | both`.
+- The synthesizer prompt assigns `architect` when only the architect supplied the rejected claim, `builder` when only the builder supplied it, and `both` when both supplied it. Successful rendering retains that value as `[<source>] <claim> — <reason>`.
+- An actual failed or invalid strict synthesis task renders `SYNTHESIS — claude-fable-5`, the exact tool-reported failure, the intact Architect report, then the intact Builder report.
+- A schema-valid settled synthesis that violates the attribution postcondition renders the same synthesis heading, literal `INVALID SYNTHESIS — attribution postcondition violated`, then one concrete evidence bullet per missing or misattributed claim, followed by the two intact reports. Bullets use the stable claim identifier when available or the exact claim string otherwise, prefix the expected source, remove only exact duplicates, and sort by expected source (`architect`, `builder`, `both`) then lexicographically.
+- Neither synthesis-failure path retries, repairs, replaces the synthesizer, or authors a host synthesis.
+- Synthesizer metadata now states that the original request is supplied in the task while the architect and builder assessments are supplied in context.
+- Model-fusion metadata now naturally covers `/fusion`, comparing or reconciling Fable architecture with Sol execution analysis, fused perspectives, attributed synthesis, consensus/divergence decisions, dissent, and rejected claims.
+
+### Remaining-fix RED
+
+The focused tests were changed before the contracts:
+
+```text
+bun test tests/package-contract.test.ts
+
+3 pass
+1 fail
+51 expect() calls
+Ran 4 tests across 1 file. [36.00ms]
+```
+
+The package failure showed that the synthesizer's rejected-item schema lacked required `source` and its enum.
+
+```text
+bun test tests/workflow-contract.test.ts
+
+14 pass
+4 fail
+108 expect() calls
+Ran 18 tests across 1 file. [30.00ms]
+```
+
+The workflow failures showed the same missing exact schema, the conflated synthesis failure path, the absent deterministic semantic-violation evidence layout, and incomplete fusion trigger metadata.
+
+### Remaining-fix GREEN
+
+```text
+bun test tests/package-contract.test.ts
+
+4 pass
+0 fail
+53 expect() calls
+Ran 4 tests across 1 file. [24.00ms]
+```
+
+```text
+bun test tests/workflow-contract.test.ts
+
+18 pass
+0 fail
+122 expect() calls
+Ran 18 tests across 1 file. [26.00ms]
+```
+
+```text
+bun test
+
+22 pass
+0 fail
+175 expect() calls
+Ran 22 tests across 2 files. [28.00ms]
+```
+
+### Remaining-fix bounded live `/fusion` smoke
+
+Created tracked fixture `/tmp/omp-fusion-task4-rejection.372nEL/cache.ts` and ran one process under a 300-second bound:
+
+```text
+timeout 300s omp --extension /home/sglyon/src/omp-fusion --mode json --session-dir /tmp/omp-fusion-task4-rejection-sessions.372nEL -p "/fusion Design the smallest safe cache invalidation API for this fixture."
+```
+
+Observed evidence:
+
+- Exit code `0`; elapsed `3m11s`.
+- Stage 1 used one two-item task batch with the unchanged request for both roles. `FusionArchitect` completed in `36.4s`; `FusionBuilder` completed in `48.7s`.
+- Stage 2 started only after both reports settled and `FusionSynthesis` completed successfully in `50.2s`.
+- The strict synthesis returned three rejected objects, each with exact `{ source, claim, reason }` fields: two used `source: "both"` and one used `source: "architect"`.
+- Final output rendered all six headings in order and retained the rejected sources as `[both]` and `[architect]`.
+- `git status --short` in the disposable fixture was empty after the run.
