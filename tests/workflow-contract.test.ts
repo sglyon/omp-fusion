@@ -882,4 +882,329 @@ TO <exact-agent-id>
       "No executable parser, custom runtime, subprocess orchestration, or second message bus",
     );
   });
+
+  test("debate command is an exact thin skill adapter", async () => {
+    const command = await text("commands/debate.md");
+
+    expect(command).toBe(`---
+description: Run a bounded adversarial multi-model debate
+---
+
+Read and follow \`skill://model-debate\` for this request:
+
+{{ARGUMENTS}}
+`);
+  });
+
+  test("debate extracts invocation input deterministically and preserves motion bytes", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+
+    expect(skill).toContain("Support `/debate <motion>`");
+    expect(skill).toContain("Support `/debate --rigorous <motion>`");
+    expect(skill).toContain(
+      "For natural-language activation, use the full user request unchanged as `motion`",
+    );
+    expect(skill).toContain("Remove only the recognized `--rigorous` flag");
+    expect(skill).toContain("Preserve every remaining `motion` byte in its original order");
+    expect(skill).toContain(
+      "Trim `motion` only to test whether it is empty or whitespace-only",
+    );
+    expect(skill).toContain("/debate [--rigorous] <motion>");
+    expect(skill).toContain("stop before the moderator `task` call");
+  });
+
+  test("debate issues exact strict moderator and advocate batches", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const moderatorBatch = skill.match(
+      /## Moderator batch\n\n```yaml\n([\s\S]*?)\n```/,
+    );
+    const debateABatch = skill.match(
+      /## Debate A batch\n\n```yaml\n([\s\S]*?)\n```/,
+    );
+    const debateBBatch = skill.match(
+      /## Debate B batch\n\n```yaml\n([\s\S]*?)\n```/,
+    );
+
+    expect(moderatorBatch).not.toBeNull();
+    expect(YAML.parse(moderatorBatch![1])).toEqual({
+      context: "moderatorContext",
+      tasks: [
+        {
+          name: "DebateModerator",
+          agent: "omp-fusion-debate-moderator",
+          task: "moderatorTask",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(debateABatch).not.toBeNull();
+    expect(YAML.parse(debateABatch![1])).toEqual({
+      context: "debateAContext",
+      tasks: [
+        {
+          name: "DebateAFableAffirmative",
+          agent: "omp-fusion-debate-advocate-fable",
+          task: "affirmativeTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "DebateASolNegative",
+          agent: "omp-fusion-debate-advocate-sol",
+          task: "negativeTask",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(debateBBatch).not.toBeNull();
+    expect(YAML.parse(debateBBatch![1])).toEqual({
+      context: "debateBContext",
+      tasks: [
+        {
+          name: "DebateBSolAffirmative",
+          agent: "omp-fusion-debate-advocate-sol",
+          task: "affirmativeTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "DebateBFableNegative",
+          agent: "omp-fusion-debate-advocate-fable",
+          task: "negativeTask",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).toContain(
+      "Run the Debate B batch only when `mode` is `rigorous`",
+    );
+    expect(skill).toContain(
+      "Use a fresh Debate B pair; never reuse Debate A agents or histories",
+    );
+  });
+
+  test("debate gates fresh stages and keeps rigorous rooms separate", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const framing = skill.indexOf("## 1. Motion framing");
+    const debateA = skill.indexOf("## 2. Debate A");
+    const debateB = skill.indexOf("## 3. Optional Debate B");
+    const judgment = skill.indexOf("## 4. Independent judgment");
+
+    expect(framing).toBeGreaterThan(-1);
+    expect(debateA).toBeGreaterThan(framing);
+    expect(debateB).toBeGreaterThan(debateA);
+    expect(judgment).toBeGreaterThan(debateB);
+    expect(skill).toContain(
+      "Pass the original `motion` unchanged to the moderator and require one strict `MotionFrame`",
+    );
+    expect(skill).toContain(
+      "Do not launch advocates until the moderator task has settled with a schema-valid `MotionFrame`",
+    );
+    expect(skill).toContain(
+      "Capture both advocate identities and any job IDs before messaging",
+    );
+    expect(skill).toContain("A spawn acknowledgement is not a settled result");
+    expect(skill).toContain("Never issue another `task` call to poll");
+    expect(skill).toContain(
+      "Wait for both Debate A advocate records to settle before continuing",
+    );
+    expect(skill).toContain(
+      "Wait for both Debate B advocate records to settle before continuing",
+    );
+    expect(skill).toContain("Assign a distinct `debate_id` to each debate");
+    expect(skill).toContain(
+      "Never send, accept, or count messages across debate IDs",
+    );
+  });
+
+  test("debate runs the fixed native IRC protocol with correlated cross-examination", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const rounds = [
+      "## Round 1 — Opening",
+      "## Round 2 — Questions",
+      "## Round 3 — Answers",
+      "## Round 4 — Rebuttal and concession",
+      "## Round 5 — Closing",
+    ];
+
+    let prior = -1;
+    for (const round of rounds) {
+      const current = skill.indexOf(round);
+      expect(current).toBeGreaterThan(prior);
+      prior = current;
+    }
+    expect(skill).toContain(`ROOM <debate-id>
+ROUND <number>
+TYPE <message-type>
+THREAD <stable-thread-id>
+TO <exact-agent-id>
+
+<body>`);
+    expect(skill).toContain(
+      "Address every native `hub send` to the bound exact opponent runtime agent ID",
+    );
+    expect(skill).toContain("Never broadcast");
+    expect(skill).toContain("Each side submits exactly one opening");
+    expect(skill).toContain(
+      "Each side sends exactly two direct questions to its opponent",
+    );
+    expect(skill).toContain(
+      "Require exactly four answers per debate, one for each question",
+    );
+    expect(skill).toContain(
+      "Every answer uses native `replyTo` with the exact received question message ID",
+    );
+    expect(skill).toContain("Native `replyTo` is authoritative");
+    expect(skill).toContain(
+      "A delivery receipt proves delivery only, never a substantive answer",
+    );
+    expect(skill).toContain("Each side submits exactly one rebuttal");
+    expect(skill).toContain(
+      "Each side states at least one substantive concession and its effect",
+    );
+    expect(skill).toContain(
+      "Each side submits exactly one closing tied to the immutable judging criteria",
+    );
+  });
+
+  test("debate gives the judge the unchanged complete crossed record in one fresh strict task", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const judgeBatch = skill.match(/## Judge batch\n\n```yaml\n([\s\S]*?)\n```/);
+
+    expect(judgeBatch).not.toBeNull();
+    expect(YAML.parse(judgeBatch![1])).toEqual({
+      context: "judgeContext",
+      tasks: [
+        {
+          name: "DebateJudge",
+          agent: "omp-fusion-debate-judge",
+          task: "judgeTask",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).toContain(
+      "Start one fresh judge only after every required advocate record has settled",
+    );
+    expect(skill).toContain(
+      "`judgeContext` is one named lossless envelope containing the immutable `MotionFrame` and each complete advocate record in protocol order",
+    );
+    expect(skill).toContain(
+      "In rigorous mode include both crossed records: Fable affirmative with Sol negative, then Sol affirmative with Fable negative",
+    );
+    expect(skill).toContain(
+      "Pass the envelope unchanged; do not summarize, normalize, infer, reconstruct, or author arguments",
+    );
+    expect(skill).toContain(
+      "The judge validates protocol completeness before returning one strict `DebateVerdict`",
+    );
+  });
+
+  test("debate makes protocol defaults and model-position evidence explicit", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+
+    expect(skill).toContain(
+      "Wrong room, round, sender, recipient, type, thread, or `replyTo` is a protocol violation",
+    );
+    expect(skill).toContain(
+      "Preserve every malformed or wrong-room message and never count it toward a barrier",
+    );
+    expect(skill).toContain(
+      "A missing question, correlated answer, rebuttal, concession, or closing remains visible in `protocol_failures[]`",
+    );
+    expect(skill).toContain(
+      "An advocate timeout becomes an attributed default in the ordered record",
+    );
+    expect(skill).toContain(
+      "The judge must reduce verdict confidence and identify every default",
+    );
+    expect(skill).toContain(
+      "In quick mode set `model_position_effects` to an empty array",
+    );
+    expect(skill).toContain(
+      "In rigorous mode populate `model_position_effects` only from evidence in the two crossed records",
+    );
+    expect(skill).toContain(
+      "Never infer model-position effects from quick or uncrossed evidence",
+    );
+  });
+
+  test("debate renders the complete verdict in deterministic order", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const headings = [
+      "Motion",
+      "Assignments",
+      "Verdict",
+      "Strongest affirmative",
+      "Strongest negative",
+      "Concessions",
+      "Evidence conflicts",
+      "Unresolved disputes",
+      "Model-position effects",
+      "Protocol record",
+    ];
+    const render = skill.slice(skill.indexOf("## Final rendering"));
+
+    let prior = -1;
+    for (const heading of headings) {
+      const current = render.indexOf(`### ${heading}`);
+      expect(current).toBeGreaterThan(prior);
+      prior = current;
+    }
+    for (const field of [
+      "motion",
+      "mode",
+      "criteria[]",
+      "assignments[]",
+      "strongest_affirmative[]",
+      "strongest_negative[]",
+      "concessions[]",
+      "evidence_conflicts[]",
+      "unresolved_disputes[]",
+      "protocol_failures[]",
+      "verdict",
+      "model_position_effects[]",
+    ]) {
+      expect(skill).toContain(field);
+    }
+    expect(skill).toContain(
+      "Quick mode renders `Model-position effects` as `None — rigorous mode not requested`",
+    );
+  });
+
+  test("debate preserves evidence and never substitutes a verdict on failure", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+
+    expect(skill).toContain(
+      "Moderator failure or schema-invalid `MotionFrame`: terminate before advocate launch and render the exact framing failure",
+    );
+    expect(skill).toContain(
+      "Advocate spawn failure: terminate the debate, identify the failed advocate, and do not start a partial advocate pair",
+    );
+    expect(skill).toContain(
+      "Advocate timeout: preserve all settled evidence, append an attributed default, and allow judgment",
+    );
+    expect(skill).toContain(
+      "Wrong-room or malformed message: preserve it as a protocol violation and never count it toward a barrier",
+    );
+    expect(skill).toContain(
+      "Judge failure: render the intact ordered debate record and the exact judge failure",
+    );
+    expect(skill).toContain(
+      "Schema-invalid `DebateVerdict`: render the intact ordered debate record and the exact schema failure",
+    );
+    expect(skill).toContain(
+      "User cancellation: stop outstanding agents and render cancellation without a verdict",
+    );
+    expect(skill).toContain("Never author a substitute host verdict");
+  });
+
+  test("debate skill contains only its declarative contract", async () => {
+    const entries = await readdir(path.join(root, "skills/model-debate"));
+    const skill = await text("skills/model-debate/SKILL.md");
+
+    expect(entries).toEqual(["SKILL.md"]);
+    expect(skill).toContain("native declarative orchestration only");
+    expect(skill).toContain(
+      "No executable parser, custom runtime, subprocess orchestration, or second message bus",
+    );
+  });
 });
