@@ -628,10 +628,8 @@ Read and follow \`skill://gate-build-verify\` for this implementation request:
 description: Convene a bounded multi-model decision boardroom
 ---
 
-Read and follow \`skill://model-boardroom\` for this request:
-
-{{ARGUMENTS}}
-`);
+Read and follow \`skill://model-boardroom\` for this request. This adapter instruction itself is excluded from input; every byte after the following newline through end-of-message is exact slash-command input:
+{{ARGUMENTS}}`);
   });
 
   test("boardroom extracts invocation input deterministically and preserves topic bytes", async () => {
@@ -958,10 +956,8 @@ TO <exact-agent-id>
 description: Run a bounded adversarial multi-model debate
 ---
 
-Read and follow \`skill://model-debate\` for this request:
-
-{{ARGUMENTS}}
-`);
+Read and follow \`skill://model-debate\` for this request. This adapter instruction itself is excluded from input; every byte after the following newline through end-of-message is exact slash-command input:
+{{ARGUMENTS}}`);
   });
 
   test("debate extracts invocation input deterministically and preserves motion bytes", async () => {
@@ -1080,6 +1076,60 @@ Read and follow \`skill://model-debate\` for this request:
     expect(skill).toContain("Assign a distinct `debate_id` to each debate");
     expect(skill).toContain(
       "Never send, accept, or count messages across debate IDs",
+    );
+  });
+
+  test("debate enforces binding and readiness before explicit Round 1 authorization", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+
+    expect(skill).toContain(
+      "Send each advocate one direct `ADMIN BINDING` containing the Debate ID, assigned side, immutable frame, its own bound runtime ID, and exact opponent runtime ID.",
+    );
+    expect(skill).toContain(
+      "Require each bound advocate to reply directly to Main with `ADMIN READY` and send no substantive envelope.",
+    );
+    expect(skill).toContain(
+      "Only after both exact bound advocates have returned `ADMIN READY`, send each one a direct `ADMIN ROUND_1_OPEN`.",
+    );
+    expect(skill).toContain(
+      "Any substantive envelope sent before that advocate receives `ADMIN ROUND_1_OPEN` is a protocol violation and never counts toward a round barrier.",
+    );
+
+    const binding = skill.indexOf("one direct `ADMIN BINDING`");
+    const ready = skill.indexOf("reply directly to Main with `ADMIN READY`");
+    const opening = skill.indexOf("send each one a direct `ADMIN ROUND_1_OPEN`");
+    expect(binding).toBeGreaterThan(-1);
+    expect(ready).toBeGreaterThan(binding);
+    expect(opening).toBeGreaterThan(ready);
+  });
+
+  test("debate cross-reconciles lossless advocate logs and gives them to the judge", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const judge = await text("agents/omp-fusion-debate-judge.md");
+
+    expect(skill).toContain(
+      "Cross-reconcile the two advocates' `protocol_messages[]` after both records settle",
+    );
+    expect(skill).toContain(
+      "every `sent` entry must have exactly one counterpart `received` entry in the opponent record with byte-identical `envelope`",
+    );
+    expect(skill).toContain(
+      "the sender entry's `peer_id` equal to the receiving advocate's exact runtime ID, and the receiver entry's `peer_id` equal to the sending advocate's exact runtime ID",
+    );
+    expect(skill).toContain(
+      "Missing, duplicate, reordered, or mismatched counterparts are explicit protocol failures; never infer, reconstruct, or repair either log.",
+    );
+    expect(skill).toContain(
+      "Carry both complete `protocol_messages[]` logs and the host's cross-reconciliation failures unchanged into `judgeContext`.",
+    );
+    expect(judge).toContain(
+      "Validate the host ledger from the supplied `protocol_messages[]` logs",
+    );
+    expect(judge).toContain(
+      "Do not use sibling message cards, participant history, or host-authored reconstructions as evidence that a peer envelope was sent or received.",
+    );
+    expect(judge).toContain(
+      "Treat every missing, duplicate, reordered, or byte-mismatched counterpart as a protocol failure",
     );
   });
 

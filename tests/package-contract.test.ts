@@ -379,6 +379,7 @@ const debateAdvocateRecord = {
     "concessions",
     "closing",
     "evidence",
+    "protocol_messages",
     "protocol_failures",
   ],
   properties: {
@@ -429,6 +430,18 @@ const debateAdvocateRecord = {
     },
     closing: { type: "string", minLength: 1 },
     evidence: { type: "array", minItems: 1, items: evidenceItem },
+    protocol_messages: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["direction", "peer_id", "envelope"],
+        properties: {
+          direction: { type: "string", enum: ["sent", "received"] },
+          peer_id: { type: "string", minLength: 1 },
+          envelope: { type: "string", minLength: 1 },
+        },
+      },
+    },
     protocol_failures: {
       type: "array",
       items: {
@@ -816,6 +829,27 @@ TO <exact-agent-id>
       );
       expect(body, name).toContain(
         "For ANSWER, create a new deterministic logical `MSG` and set `IN_REPLY_TO` to the exact received `question_id`.",
+      );
+    }
+
+    for (const name of debateNames.slice(0, 2)) {
+      const output = byName.get(name)?.frontmatter.output as Record<string, unknown>;
+      expect(output, name).toEqual(debateAdvocateRecord);
+      const body = byName.get(name)?.body ?? "";
+      expect(body, name).toContain(
+        "Wait for a direct `ADMIN BINDING` from Main before sending any message",
+      );
+      expect(body, name).toContain(
+        "After binding, send `ADMIN READY` directly to Main and wait for a direct `ADMIN ROUND_1_OPEN`",
+      );
+      expect(body, name).toContain(
+        "No substantive eight-line envelope may be sent before that opening authorization",
+      );
+      expect(body, name).toContain(
+        "append every substantive envelope you send or receive verbatim to `protocol_messages[]` in observed order",
+      );
+      expect(body, name).toContain(
+        "record `direction` as `sent` or `received` and `peer_id` as the exact opponent runtime ID",
       );
     }
 
