@@ -1095,6 +1095,22 @@ Read and follow \`skill://model-boardroom\` for this request. This adapter instr
     expect(skill).toContain("concrete validation error");
   });
 
+  test("boardroom derives additive task names offline in validated source order", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain(
+      "Name validated additive persona task items `BoardPersona1` and `BoardPersona2` in YAML source order",
+    );
+    expect(skill).toContain(
+      "At most two validated source entries plus the existing ID and name collision checks make these task-item names unique",
+    );
+    expect(skill).toContain(
+      "No hash, executable helper, network service, or external computation is required",
+    );
+    expect(skill).not.toMatch(/\bSHA(?:-?256)?\b|hashify|BoardP followed by/i);
+  });
+
+
   test("boardroom issues one exact strict room batch", async () => {
     const skill = await text("skills/model-boardroom/SKILL.md");
     const roomBatch = skill.match(/## Room batch\n\n```yaml\n([\s\S]*?)\n```/);
@@ -1349,6 +1365,24 @@ TO <exact-agent-id>
     );
     expect(skill).toContain("Never author replacement minutes or synthetic consensus");
   });
+
+  test("boardroom keeps immediate post-readiness failures truthful and merits-empty", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain(
+      "A member that fails immediately after valid readiness returns its exact nonempty `failure`",
+    );
+    expect(skill).toContain(
+      "empty `opening`, empty recommendation strings, and empty `challenges`, `answers`, `concessions`, `unresolved_objections`, and `evidence`",
+    );
+    expect(skill).toContain(
+      "Accept a `completed` member report only when `failure` is empty and every success field remains fully populated",
+    );
+    expect(skill).toContain(
+      "Never invent a claim, evidence item, objection, concession, challenge, answer, or recommendation to satisfy a failure schema",
+    );
+  });
+
 
   test("boardroom skill contains only its declarative contract", async () => {
     const entries = await readdir(path.join(root, "skills/model-boardroom"));
@@ -1879,6 +1913,34 @@ TO <exact-agent-id>
       "Never infer model-position effects from quick or uncrossed evidence",
     );
   });
+
+  test("debate sends a pre-Round-1 advocate timeout to a no-verdict judge record", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const judge = await text("agents/omp-fusion-debate-judge.md");
+
+    expect(skill).toContain(
+      "Start a 120-second readiness deadline when each `ADMIN BINDING` is sent; after one direct reminder and 30 seconds of grace, settle a missing `ADMIN READY` as an attributed pre-Round-1 timeout",
+    );
+    expect(skill).toContain(
+      "Do not open any substantive round for that pair; record that Rounds 1–5 were not opened because the startup barrier failed",
+    );
+    expect(skill).toContain(
+      "If either advocate defaults before a valid Round 1 opening, launch the judge with that attributed default and the complete protocol failure",
+    );
+    expect(skill).toContain(
+      "require `no_verdict`, empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`",
+    );
+    expect(skill).toContain(
+      "Do not award the debate by default and do not synthesize missing merits",
+    );
+    expect(skill).toContain(
+      "Completed debates with valid openings retain nonempty strongest-side evidence and every settled substantive concession",
+    );
+    expect(judge).toContain(
+      "A pre-Round-1 timeout remains fully attributed in `protocol_failures`",
+    );
+  });
+
 
   test("debate renders the complete verdict in deterministic order", async () => {
     const skill = await text("skills/model-debate/SKILL.md");

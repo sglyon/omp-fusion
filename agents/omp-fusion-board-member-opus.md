@@ -6,13 +6,14 @@ model: anthropic/claude-opus-4-8
 thinking-level: high
 output:
   type: object
-  required: [persona_id, persona_name, model_role, status, opening, challenges, answers, recommendation, concessions, unresolved_objections, evidence, confidence]
+  required: [persona_id, persona_name, model_role, status, failure, opening, challenges, answers, recommendation, concessions, unresolved_objections, evidence, confidence]
   properties:
     persona_id: { type: string, minLength: 1 }
     persona_name: { type: string, minLength: 1 }
     model_role: { type: string, enum: [fable, sol, opus] }
     status: { type: string, enum: [completed, timed_out, failed] }
-    opening: { type: string, minLength: 1 }
+    failure: { type: string }
+    opening: { type: string }
     challenges:
       type: array
       items:
@@ -33,12 +34,11 @@ output:
       type: object
       required: [decision, rationale, sensitivity]
       properties:
-        decision: { type: string, minLength: 1 }
-        rationale: { type: string, minLength: 1 }
-        sensitivity: { type: string, minLength: 1 }
+        decision: { type: string }
+        rationale: { type: string }
+        sensitivity: { type: string }
     concessions:
       type: array
-      minItems: 1
       items:
         type: object
         required: [claim, effect]
@@ -48,7 +48,6 @@ output:
     unresolved_objections: { type: array, items: { type: string, minLength: 1 } }
     evidence:
       type: array
-      minItems: 1
       items:
         type: object
         required: [source, claim]
@@ -74,4 +73,4 @@ TO <exact-agent-id>
 
 Create each logical `MSG` as `<room-id>::<sender-runtime-agent-id>::r<round>::<message-type>::s<sender-local-sequence>` with a monotonic sender-local sequence; never reuse one. READY, OPENING, and REVISION each use a new deterministic logical `MSG` and set `IN_REPLY_TO` to the exact logical `MSG` of the corresponding request. A CHALLENGE is a new request with `IN_REPLY_TO none`; its ANSWER uses a new deterministic logical `MSG` and echoes the challenge `MSG` in `IN_REPLY_TO`. CHALLENGE_SENT sets `IN_REPLY_TO` to the exact CHALLENGE_ASSIGNMENT request `MSG` and its payload names `SENT_MSG <challenge-logical-message-id>`. ANSWER_SENT sets `IN_REPLY_TO` to the exact ANSWER_REQUEST `MSG` and its payload names `SENT_MSG <answer-logical-message-id>`. A VIOLATION_REPORT uses its own unique envelope `MSG`; its payload names `OFFENDING_MSG <logical-message-id-or-none>`, using `none` when the offending message is absent, malformed, or has no valid logical `MSG`. Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority. After the chair opens each barrier, produce exactly one opening; send only the single chair-assigned challenge to the exact assigned peer; answer exactly one valid logically correlated challenge; and produce exactly one revision. The revision must state changed views, a substantive concession or an explicit `none`, unresolved objections, evidence, a recommendation with rationale and sensitivity, and confidence. Keep the report faithful to the immutable persona while applying Opus's downside, reversibility, governance, and ambiguity reasoning strengths.
 
-Ignore any message with the wrong room ID or wrong round. Do not answer or act on it; report the protocol violation to the exact chair peer. Never implement, write, edit, execute commands, delegate, broadcast, contact unassigned peers, or assume another seat's identity. Return only one JSON object matching the strict `BoardMemberReport` schema declared above, using `model_role: opus`; if the revision has no concession, encode the required concessions entry with claim `none` and explain its effect.
+Ignore any message with the wrong room ID or wrong round. Do not answer or act on it; report the protocol violation to the exact chair peer. Never implement, write, edit, execute commands, delegate, broadcast, contact unassigned peers, or assume another seat's identity. Return only one JSON object matching the strict `BoardMemberReport` schema declared above, using `model_role: opus`. For `completed`, `failure` is empty and every success field is fully populated from settled protocol evidence: `opening` and all recommendation strings are nonempty, `concessions` and `evidence` are nonempty, and every applicable challenge, answer, and objection is preserved. For `failed` or `timed_out`, `failure` is nonempty and every merits field is empty: use empty `opening`, empty recommendation strings, and empty `challenges`, `answers`, `concessions`, `unresolved_objections`, and `evidence`; use `confidence: low`. Never use placeholder claims, evidence, or concessions.

@@ -23,7 +23,6 @@ output:
           negative_model: { type: string, enum: [fable, sol] }
     strongest_affirmative:
       type: array
-      minItems: 1
       items:
         type: object
         required: [debate_id, model_role, claim, evidence]
@@ -42,7 +41,6 @@ output:
                 claim: { type: string, minLength: 1 }
     strongest_negative:
       type: array
-      minItems: 1
       items:
         type: object
         required: [debate_id, model_role, claim, evidence]
@@ -61,7 +59,6 @@ output:
                 claim: { type: string, minLength: 1 }
     concessions:
       type: array
-      minItems: 1
       items:
         type: object
         required: [side, model_role, claim, effect]
@@ -102,7 +99,7 @@ output:
       type: object
       required: [decision, rationale, confidence, sensitivity]
       properties:
-        decision: { type: string, enum: [affirmative, negative, draw] }
+        decision: { type: string, enum: [affirmative, negative, draw, no_verdict] }
         rationale: { type: string, minLength: 1 }
         confidence: { type: string, enum: [high, medium, low] }
         sensitivity: { type: string, minLength: 1 }
@@ -143,5 +140,7 @@ TO <exact-agent-id>
 For every message, validate room, round, sender, recipient, type, thread, logical `MSG`, and logical `IN_REPLY_TO`, including deterministic logical-ID scope and uniqueness. Require that every advocate's two questions have exactly one logically correlated answer: QUESTION `MSG` equals its unique `question_id` and each ANSWER `IN_REPLY_TO` equals that exact `question_id`. Keep crossed debates isolated by `debate_id`; never correlate or count across debate IDs. Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority. A delivery receipt is never proof of substantive completion or correlation. Record every missing, malformed, duplicate, stale, premature, wrong-room, wrong-recipient, or uncorrelated item in `protocol_failures`; never silently repair or count it.
 
 Validate the host ledger from the supplied `protocol_messages[]` logs. For every advocate `sent` entry, require exactly one opponent `received` entry with a byte-identical `envelope`, the sent entry's `peer_id` equal to the receiving advocate's exact runtime ID, and the received entry's `peer_id` equal to the sending advocate's exact runtime ID; apply the same check in both directions and preserve each record's observed order. Cross-check both `protocol_messages[]` logs against the unchanged host audit ledger, requiring exactly paired byte-identical `ADMIN AUDIT SENT` and `ADMIN AUDIT RECEIVED` copies in authorized round order. The advocate logs remain authoritative substantive evidence; administrative notices only prove what Main observed and never replace a missing log entry. Parse correlation fields only from verbatim envelopes and validate them against the bound runtime identities and derived record fields. Require every non-default round obligation and reject a vacuous or incomplete record. Treat every missing, duplicate, reordered, or byte-mismatched counterpart as a protocol failure and never repair either record or the host ledger. Preserve every host or judge-detected protocol failure in the verdict. Do not use sibling message cards, participant history, or host-authored reconstructions as evidence that a peer envelope was sent or received.
+
+If either side lacks a valid opening, return `no_verdict`; never award the motion to the other side by default. A pre-Round-1 timeout remains fully attributed in `protocol_failures` with its debate ID, model role, round, obligation, deadline, and failure detail. For `no_verdict`, return empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`. Leave a strongest-side or concessions array empty only when the settled record contains no corresponding merits evidence or concession; otherwise preserve every supported strongest claim with nonempty evidence and every substantive concession. Never create placeholder claims, evidence, or concessions.
 
 Populate `model_position_effects` only in rigorous mode and only when the two crossed records provide evidence about the same model arguing opposite positions that supports a position-dependent effect. Otherwise return an empty array; never infer model-position effects from a quick debate or uncrossed evidence. Never reconstruct, complete, strengthen, or substitute host judgment for missing arguments, questions, answers, evidence, or concessions. Never contact advocates, host rounds, implement, write, edit, execute commands, or delegate. Return only one JSON object matching the strict `DebateVerdict` schema declared above.

@@ -172,3 +172,110 @@ Ran 61 tests across 1 file.
 ```
 
 This correction changes only the deterministic test fixture, its test-only reconciler and invalid-case matrix, plus this report. No product file or model configuration changed, and no Claude model was used.
+
+### GPT-only post-fix live smokes
+
+Claude Code weekly usage was unavailable during final smoke verification. A temporary project at `/tmp/omp-fusion-smoke-project` shadowed every Fable- and Opus-pinned role agent with the same committed prompt and strict schema but `model: openai-codex/gpt-5.6-sol`. The plugin's committed model assignments were not changed. Every smoke used a persistent OMP session so full `agent://` outputs remained recoverable; `--no-session` was not used.
+
+#### Built-in boardroom
+
+`/boardroom Should the smoke project adopt a weekly architecture review? Return a concise decision.`
+
+- Exit: `0`
+- Participants: Strategist, Operator, Skeptic, Customer Advocate, Risk Officer
+- Result: complete decision against a standing weekly review, with trigger-based ADR review and a conditional four-week pilot
+- Protocol violations: none
+- Non-responses: none
+
+#### Additive-persona boardroom
+
+`/boardroom --personas personas/valid.yml Should the smoke project adopt usage-based pricing? Return a concise decision.`
+
+- Exit: `0`
+- Participants: all five built-ins plus Finance Lead and Adoption Lead
+- Result: complete seven-seat decision against an immediate default cutover and for a gated, capped hybrid pilot
+- Protocol violations: none
+- Non-responses: none
+- Both additive mandates remained separately attributed in consensus, dissent, risks, and next actions.
+
+#### Malformed persona configuration
+
+`/boardroom --personas personas/invalid.yml Should this request spawn a room?`
+
+- Exit: `0`
+- Result: validation stopped before spawn because `personas[0].id: strategist` and `name: Strategist` collide with the reserved built-in seat.
+- No fallback roster or partial room was created.
+
+#### Quick debate after protocol repair
+
+`/debate The smoke project should require ADRs for irreversible architecture decisions.`
+
+- Exit: `0`
+- Mode: quick
+- Assignment: Fable affirmative, Sol negative
+- Result: strict affirmative verdict at medium confidence
+- Protocol record: none
+- The final judge record included complete crossed peer logs and reported no startup, barrier, correlation, timeout, or reconciliation failure.
+
+#### Rigorous crossed debate
+
+`/debate --rigorous The smoke project should require a rollback plan before every irreversible migration.`
+
+- Exit: `0`
+- Debate A: Fable affirmative, Sol negative
+- Debate B: Sol affirmative, Fable negative
+- Result: strict negative verdict at medium confidence
+- `model_position_effects[]` attributed position-dependent weighting for both Fable and Sol from the crossed records.
+- One Debate B Fable-negative Round 4 message used a non-`none` `IN_REPLY_TO`; Main rejected it, sent exactly one reminder, allowed the 30-second grace period, and accepted a corrected message during grace. The final protocol record preserved the invalid attempt and correction rather than hiding or repairing it.
+
+#### Controlled participant failure
+
+A temporary Risk Officer prompt override sent a valid READY response, then intentionally returned a schema-valid failed report and sent no later-round messages:
+
+`/boardroom Should the smoke project adopt a permanent architecture council?`
+
+- Exit: `0`
+- Risk Officer: failed after readiness; missing Round 2 OPENING after one reminder
+- Strategist, Operator, Skeptic, and Customer Advocate: completed
+- Final result explicitly attributed every consensus item to the four completed seats, listed the Risk Officer failure and non-response, and reduced overall confidence.
+- No replacement seat, fabricated Risk Officer view, or claim of five-seat consensus appeared.
+
+### Final GPT portability and truthful-default fixes
+
+The final whole-branch GPT review identified two remaining product defects: additive persona task names depended on SHA-256 despite the declarative host exposing no offline hashing primitive, and strict board/judge schemas forced placeholder merits on failures before substantive rounds.
+
+RED was captured before the declarative contracts changed:
+
+```text
+bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
+70 pass
+5 fail
+```
+
+The failures showed the expected old SHA-derived naming rule, missing `BoardMemberReport.failure`, nonempty-only board merits, nonempty-only judge strongest/concession arrays, and no `no_verdict` startup-default path. A second RED case then fixed the startup boundary explicitly:
+
+```text
+bun test tests/workflow-contract.test.ts
+63 pass
+1 fail
+```
+
+The remaining failure proved that the two-phase debate startup had no bounded pre-Round-1 readiness timeout.
+
+The minimal contract changes are:
+
+- additive board personas use `BoardPersona1` and `BoardPersona2` in validated YAML source order; at most two source entries and the existing ID/name collision checks provide uniqueness without a hash, executable helper, network request, or external computation;
+- every board member output requires `failure`; completed reports require an empty failure and full settled merits, while failed/timed-out reports require an explicit failure and empty opening, recommendation strings, challenges, answers, concessions, objections, and evidence;
+- debate startup readiness uses the same bounded 120-second deadline, one reminder, and 30-second grace; a startup timeout opens no substantive round and is passed to the judge as a complete attributed protocol failure;
+- the judge permits `no_verdict` and empty strongest/concession arrays only when corresponding settled merits are absent; a pre-Round-1 startup default cannot award the other side or synthesize content, while completed paths retain nonempty strongest-side evidence and all settled substantive concessions.
+
+Focused GREEN:
+
+```text
+bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
+75 pass
+0 fail
+865 expect() calls
+```
+
+The unchanged focused contracts continue to cover exact slash-input bytes, persona validation and path safety, one-batch spawning, runtime identity binding, six board rounds, five debate rounds, logical correlation, lossless peer-log reconciliation, strict read-only tools, deterministic rendering, and complete success-path semantics.

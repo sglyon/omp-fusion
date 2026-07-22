@@ -119,6 +119,7 @@ const boardMemberReport = {
     "persona_name",
     "model_role",
     "status",
+    "failure",
     "opening",
     "challenges",
     "answers",
@@ -133,7 +134,8 @@ const boardMemberReport = {
     persona_name: { type: "string", minLength: 1 },
     model_role: { type: "string", enum: ["fable", "sol", "opus"] },
     status: { type: "string", enum: ["completed", "timed_out", "failed"] },
-    opening: { type: "string", minLength: 1 },
+    failure: { type: "string" },
+    opening: { type: "string" },
     challenges: {
       type: "array",
       items: {
@@ -160,14 +162,13 @@ const boardMemberReport = {
       type: "object",
       required: ["decision", "rationale", "sensitivity"],
       properties: {
-        decision: { type: "string", minLength: 1 },
-        rationale: { type: "string", minLength: 1 },
-        sensitivity: { type: "string", minLength: 1 },
+        decision: { type: "string" },
+        rationale: { type: "string" },
+        sensitivity: { type: "string" },
       },
     },
     concessions: {
       type: "array",
-      minItems: 1,
       items: {
         type: "object",
         required: ["claim", "effect"],
@@ -178,7 +179,7 @@ const boardMemberReport = {
       },
     },
     unresolved_objections: { type: "array", items: { type: "string", minLength: 1 } },
-    evidence: { type: "array", minItems: 1, items: evidenceItem },
+    evidence: { type: "array", items: evidenceItem },
     confidence: { type: "string", enum: ["high", "medium", "low"] },
   },
 };
@@ -498,7 +499,6 @@ const debateVerdict = {
     },
     strongest_affirmative: {
       type: "array",
-      minItems: 1,
       items: {
         type: "object",
         required: ["debate_id", "model_role", "claim", "evidence"],
@@ -512,7 +512,6 @@ const debateVerdict = {
     },
     strongest_negative: {
       type: "array",
-      minItems: 1,
       items: {
         type: "object",
         required: ["debate_id", "model_role", "claim", "evidence"],
@@ -526,7 +525,6 @@ const debateVerdict = {
     },
     concessions: {
       type: "array",
-      minItems: 1,
       items: {
         type: "object",
         required: ["side", "model_role", "claim", "effect"],
@@ -579,7 +577,7 @@ const debateVerdict = {
       type: "object",
       required: ["decision", "rationale", "confidence", "sensitivity"],
       properties: {
-        decision: { type: "string", enum: ["affirmative", "negative", "draw"] },
+        decision: { type: "string", enum: ["affirmative", "negative", "draw", "no_verdict"] },
         rationale: { type: "string", minLength: 1 },
         confidence: { type: "string", enum: ["high", "medium", "low"] },
         sensitivity: { type: "string", minLength: 1 },
@@ -884,6 +882,49 @@ TO <exact-agent-id>
       expect(protocolMessages.minItems, name).toBe(1);
       expect(item.additionalProperties, name).toBe(false);
     }
+  });
+
+  test("represents early board failures and debate defaults without synthetic merits", async () => {
+    const docs = await agentDocs();
+    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+
+    for (const name of [
+      "omp-fusion-board-member-fable",
+      "omp-fusion-board-member-sol",
+      "omp-fusion-board-member-opus",
+    ] as const) {
+      const doc = byName.get(name)!;
+      const output = doc.frontmatter.output as Record<string, unknown>;
+      const properties = output.properties as Record<string, Record<string, unknown>>;
+      expect(output.required, name).toContain("failure");
+      expect(properties.failure, name).toEqual({ type: "string" });
+      expect(properties.opening, name).toEqual({ type: "string" });
+      expect(properties.concessions.minItems, name).toBeUndefined();
+      expect(properties.evidence.minItems, name).toBeUndefined();
+      expect(doc.body, name).toContain(
+        "For `completed`, `failure` is empty and every success field is fully populated",
+      );
+      expect(doc.body, name).toContain(
+        "For `failed` or `timed_out`, `failure` is nonempty and every merits field is empty",
+      );
+      expect(doc.body, name).toContain("Never use placeholder claims, evidence, or concessions");
+    }
+
+    const judge = byName.get("omp-fusion-debate-judge")!;
+    const output = judge.frontmatter.output as Record<string, unknown>;
+    const properties = output.properties as Record<string, Record<string, unknown>>;
+    const verdict = properties.verdict.properties as Record<string, Record<string, unknown>>;
+    expect(properties.strongest_affirmative.minItems).toBeUndefined();
+    expect(properties.strongest_negative.minItems).toBeUndefined();
+    expect(properties.concessions.minItems).toBeUndefined();
+    expect(verdict.decision.enum).toContain("no_verdict");
+    expect(judge.body).toContain(
+      "If either side lacks a valid opening, return `no_verdict`",
+    );
+    expect(judge.body).toContain(
+      "Leave a strongest-side or concessions array empty only when the settled record contains no corresponding merits evidence or concession",
+    );
+    expect(judge.body).toContain("Never create placeholder claims, evidence, or concessions");
   });
 
   test("declare each role's complete structured output contract", async () => {
