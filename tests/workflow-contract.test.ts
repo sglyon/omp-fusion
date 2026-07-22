@@ -109,4 +109,130 @@ Read and follow \`skill://model-opinion\` for this request:
     const entries = await readdir(path.join(root, "skills/model-opinion"));
     expect(entries).toEqual(["SKILL.md"]);
   });
+  test("fusion issues one exact read-only stage-one batch", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+    const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
+
+    expect(batchBlocks).toHaveLength(2);
+    expect(YAML.parse(batchBlocks[0]![1])).toEqual({
+      context: "sharedContext",
+      tasks: [
+        {
+          name: "FusionArchitect",
+          agent: "omp-fusion-architect",
+          task: "request",
+          schemaMode: "strict",
+        },
+        {
+          name: "FusionBuilder",
+          agent: "omp-fusion-builder",
+          task: "request",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).not.toContain("outputSchema");
+    expect(skill).toContain("exactly one native OMP `task` call");
+    expect(skill).toContain("identical request text");
+    expect(skill).toContain("same shared repository context");
+    expect(skill).toContain("Do not invoke `write`, `edit`, or `bash`");
+    expect(skill).toContain("Do not grant or request write-capable tools");
+  });
+
+  test("fusion waits for the complete stage-one settlement barrier", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+
+    expect(skill).toContain("spawn acknowledgement is not a result");
+    expect(skill).toContain("job ID to role");
+    expect(skill).toContain("inline");
+    expect(skill).toContain("`async-result`");
+    expect(skill).toContain("both stage-one items have settled");
+    expect(skill).toContain("Do not issue another `task` call to poll, retry, or check settlement");
+    expect(skill).toContain("stop before Stage 2");
+    expect(skill).toContain("surviving complete report");
+    expect(skill).toContain("tool-reported failure");
+    expect(skill).toContain("failed role");
+  });
+
+  test("fusion starts one fresh strict synthesizer only after the barrier", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+    const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
+
+    expect(YAML.parse(batchBlocks[1]![1])).toEqual({
+      context: "stageOneResults",
+      tasks: [
+        {
+          name: "FusionSynthesis",
+          agent: "omp-fusion-synthesizer",
+          task: "request",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).toContain("fresh synthesizer");
+    expect(skill).toContain("after both stage-one roles have settled successfully");
+    expect(skill).toContain("original request");
+    expect(skill).toContain("exact structured Architect result");
+    expect(skill).toContain("exact structured Builder result");
+    expect(skill).toContain("Pass exactly those three values once");
+    expect(skill).toContain("Do not summarize, normalize, or rewrite either result");
+    expect(skill).toContain("Do not pass inherited role history");
+    expect(skill).toContain("declared output schema");
+    expect(skill).toContain("synthesizer spawn acknowledgement is not a result");
+    expect(skill).toContain("settled synthesizer result");
+    expect(skill.match(/schemaMode: "strict"/g)).toHaveLength(3);
+  });
+
+  test("fusion renders the complete attributed synthesis", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+
+    for (const heading of [
+      "Decision",
+      "Consensus",
+      "Architect-only",
+      "Builder-only",
+      "Rejected",
+      "Next actions",
+    ]) {
+      expect(skill).toContain(heading);
+    }
+    expect(skill).toContain("preserve every one-sided finding");
+    expect(skill).toContain("claim");
+    expect(skill).toContain("reason");
+    expect(skill).toContain("Do not erase");
+  });
+
+  test("fusion skill metadata covers decision-fusion triggers", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+    const metadata = frontmatter(skill);
+
+    expect(metadata.name).toBe("model-fusion");
+    expect(metadata.description).toContain("/fusion");
+    expect(metadata.description).toContain("fuse model perspectives");
+    expect(metadata.description).toContain("attributed synthesis");
+    expect(metadata.description).toContain("consensus/divergence decision");
+  });
+
+  test("fusion command is a thin skill adapter", async () => {
+    const command = await text("commands/fusion.md");
+
+    expect(command).toBe(`---
+description: Fuse Fable architecture and Sol execution analysis
+---
+
+Read and follow \`skill://model-fusion\` for this request:
+
+{{ARGUMENTS}}
+`);
+  });
+
+  test("fusion workflow adds no executable orchestration", async () => {
+    const entries = await readdir(path.join(root, "skills/model-fusion"));
+    expect(entries).toEqual(["SKILL.md"]);
+
+    const skill = await text("skills/model-fusion/SKILL.md");
+    expect(skill).toContain("Do not implement code");
+    expect(skill).toContain("Do not mutate repository state");
+    expect(skill).toContain("Do not use custom runtime or subprocess orchestration");
+  });
 });

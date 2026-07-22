@@ -1,0 +1,97 @@
+---
+name: model-fusion
+description: This skill should be used when the user invokes "/fusion", asks to "fuse model perspectives", requests an "attributed synthesis", or wants a "consensus/divergence decision" from architecture and execution analysis.
+---
+
+# Model Fusion
+
+Produce one attributed planning decision from independent architecture and execution reports. Preserve consensus, divergence, and rejected claims; never implement the decision.
+
+## Input
+
+Treat the text following `/fusion` as the original request. If it is empty or whitespace-only, stop and return exactly:
+
+`/fusion <question or task>`
+
+Do not launch agents for an empty request.
+
+## Read-only boundary
+
+Keep the entire workflow read-only. Do not implement code. Do not mutate repository state. Do not use custom runtime or subprocess orchestration. Do not invoke `write`, `edit`, or `bash`. No child may write. Do not grant or request write-capable tools for any child, and never ask a child to implement, patch, run a subprocess, or delegate.
+
+Use only the registered read-only `omp-fusion-architect`, `omp-fusion-builder`, and `omp-fusion-synthesizer` contracts. Use each registered agent's declared output schema as the single schema source; do not supply or duplicate a per-item schema.
+
+## Stage 1 — parallel independent reports
+
+Build `request` from the original request without role-specific prefixes, suffixes, or edits. Build `sharedContext` once from the same working directory, repository facts, constraints, and relevant file context. Keep role-specific direction in the registered agent contracts.
+
+Make exactly one native OMP `task` call containing exactly one two-item batch. Give both items identical request text and the same shared repository context:
+
+```yaml
+context: sharedContext
+tasks:
+  - name: FusionArchitect
+    agent: omp-fusion-architect
+    task: request
+    schemaMode: "strict"
+  - name: FusionBuilder
+    agent: omp-fusion-builder
+    task: request
+    schemaMode: "strict"
+```
+
+Capture both item identities before handling the response. A settled success or failure may be returned inline. An item may instead return a spawn acknowledgement containing a job ID; a spawn acknowledgement is not a result. Retain the job ID to role mapping and wait for each acknowledged item's `async-result` delivery. Do not issue another `task` call to poll, retry, or check settlement. Wait until both stage-one items have settled, then classify each role only from its settled result.
+
+## Stage-one barrier and failures
+
+Enter Stage 2 only after both stage-one roles have settled successfully with valid structured results. Do not spawn the synthesizer while either role is pending, acknowledged but unsettled, failed, or schema-invalid.
+
+If either role fails, stop before Stage 2. Render the surviving complete report without rewriting its substance, followed by the tool-reported failure under the failed role's heading. Identify the failed role explicitly. If both fail, render both attributed tool-reported failures. Never reconstruct a missing report, infer consensus from one report, retry a role, or substitute host judgment.
+
+Use these stage-one attribution headings for failure output:
+
+```text
+ARCHITECT — claude-fable-5
+BUILDER — gpt-5.6-sol
+```
+
+## Stage 2 — fresh attributed synthesis
+
+After both stage-one roles have settled successfully, create `stageOneResults` as a lossless serialization containing exactly two values, in this order:
+
+1. the exact structured Architect result;
+2. the exact structured Builder result.
+
+Pass exactly those three values once: pass the original request unchanged as `task: request`, and pass the two exact structured results as the batch-level `context: stageOneResults`. Do not summarize, normalize, or rewrite either result. Do not add repository context, host analysis, prior messages, instructions, acknowledgements, tool traces, or other material. Do not pass inherited role history.
+
+Make one new native OMP `task` call with one fresh synthesizer after the barrier:
+
+```yaml
+context: stageOneResults
+tasks:
+  - name: FusionSynthesis
+    agent: omp-fusion-synthesizer
+    task: request
+    schemaMode: "strict"
+```
+
+Use the synthesizer's declared output schema as the single schema source. Capture the synthesis item identity. A settled success or failure may return inline; a synthesizer spawn acknowledgement is not a result. Retain any job ID and wait for its `async-result` delivery. Do not render until a settled synthesizer result arrives, and do not issue another `task` call to poll, retry, or check settlement.
+
+If synthesis fails, render both complete stage-one reports plus the attributed tool-reported synthesis failure. Do not retry, replace the synthesizer, or author a host synthesis.
+
+## Successful output
+
+Render the settled structured synthesis without rewriting its substance, using these exact top-level headings in this order:
+
+```text
+Decision
+Consensus
+Architect-only
+Builder-only
+Rejected
+Next actions
+```
+
+Render `decision` under `Decision`. Render `consensus`, `architect_only`, `builder_only`, and `next_actions` as bullet lists. Under `Rejected`, render every object as its `claim` together with its `reason`.
+
+Always preserve every one-sided finding returned in `architect_only` or `builder_only`, even when it does not support the final decision. Preserve every rejected claim with its reason. Do not erase, merge, reclassify, reorder, or silently omit dissent, uncertainty, one-sided material, or rejected claims while rendering.
