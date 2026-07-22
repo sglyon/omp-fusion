@@ -9,11 +9,13 @@
   "omp": {
     "name": "OMP Fusion",
     "version": "0.1.0",
-    "description": "Native multi-model opinion, fusion, and independent validation workflows for Oh My Pi.",
+    "description": "Native multi-model opinion, fusion, boardroom, debate, and independent validation workflows for Oh My Pi.",
     "commands": [
       "commands/opinion.md",
       "commands/fusion.md",
-      "commands/auto-validate.md"
+      "commands/auto-validate.md",
+      "commands/boardroom.md",
+      "commands/debate.md"
     ]
   }
 }
