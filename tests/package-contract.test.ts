@@ -884,7 +884,7 @@ TO <exact-agent-id>
     }
   });
 
-  test("represents early board failures and debate defaults without synthetic merits", async () => {
+  test("represents early and late board failures without discarding settled evidence", async () => {
     const docs = await agentDocs();
     const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
 
@@ -905,9 +905,16 @@ TO <exact-agent-id>
         "For `completed`, `failure` is empty and every success field is fully populated",
       );
       expect(doc.body, name).toContain(
-        "For `failed` or `timed_out`, `failure` is nonempty and every merits field is empty",
+        "For `failed` or `timed_out`, `failure` is nonempty and each merits field preserves exactly the protocol evidence already settled for that field",
+      );
+      expect(doc.body, name).toContain(
+        "A merits field is empty only when no corresponding protocol evidence settled before the failure",
+      );
+      expect(doc.body, name).toContain(
+        "a valid settled opening remains nonempty after a later challenge, answer, revision, timeout, or failure",
       );
       expect(doc.body, name).toContain("Never use placeholder claims, evidence, or concessions");
+      expect(doc.body, name).not.toContain("every merits field is empty");
     }
 
     const judge = byName.get("omp-fusion-debate-judge")!;
@@ -919,12 +926,15 @@ TO <exact-agent-id>
     expect(properties.concessions.minItems).toBeUndefined();
     expect(verdict.decision.enum).toContain("no_verdict");
     expect(judge.body).toContain(
-      "If either side lacks a valid opening, return `no_verdict`",
+      "Any pre-Round-1 default makes the overall decision `no_verdict`, including a default in only one rigorous crossed debate",
     );
     expect(judge.body).toContain(
-      "Leave a strongest-side or concessions array empty only when the settled record contains no corresponding merits evidence or concession",
+      "Evaluate missing merits per debate and side",
     );
     expect(judge.body).toContain("Never create placeholder claims, evidence, or concessions");
+    expect(judge.body).not.toContain(
+      "For `no_verdict`, return empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`",
+    );
   });
 
   test("declare each role's complete structured output contract", async () => {

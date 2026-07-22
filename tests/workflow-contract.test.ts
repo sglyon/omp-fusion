@@ -1379,7 +1379,27 @@ TO <exact-agent-id>
       "Accept a `completed` member report only when `failure` is empty and every success field remains fully populated",
     );
     expect(skill).toContain(
-      "Never invent a claim, evidence item, objection, concession, challenge, answer, or recommendation to satisfy a failure schema",
+      "Never invent or discard a claim, evidence item, objection, concession, challenge, answer, opening, or recommendation to satisfy a failure schema",
+    );
+  });
+
+  test("boardroom keeps a settled opening and peer exchange after a late member failure", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain(
+      "This immediate-failure example is not a global emptiness rule",
+    );
+    expect(skill).toContain(
+      "preserve exactly the already-settled opening, challenges, answers, recommendation, concessions, unresolved objections, and evidence",
+    );
+    expect(skill).toContain(
+      "each field is empty only when no corresponding evidence settled before the failure",
+    );
+    expect(skill).toContain(
+      "A valid opening remains nonempty after any later challenge, answer, revision, timeout, or failure",
+    );
+    expect(skill).not.toContain(
+      "Apply the same merits-empty rule to any `failed` or `timed_out` member report",
     );
   });
 
@@ -1914,7 +1934,7 @@ TO <exact-agent-id>
     );
   });
 
-  test("debate sends a pre-Round-1 advocate timeout to a no-verdict judge record", async () => {
+  test("debate preserves completed Debate A merits when Debate B defaults before Round 1", async () => {
     const skill = await text("skills/model-debate/SKILL.md");
     const judge = await text("agents/omp-fusion-debate-judge.md");
 
@@ -1925,19 +1945,28 @@ TO <exact-agent-id>
       "Do not open any substantive round for that pair; record that Rounds 1–5 were not opened because the startup barrier failed",
     );
     expect(skill).toContain(
-      "If either advocate defaults before a valid Round 1 opening, launch the judge with that attributed default and the complete protocol failure",
+      "Any pre-Round-1 default makes the overall verdict `no_verdict`, including when Debate A completed and Debate B defaulted during rigorous mode",
     );
     expect(skill).toContain(
-      "require `no_verdict`, empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`",
+      "Preserve every strongest claim, evidence item, and concession supported by the completed Debate A record",
+    );
+    expect(skill).toContain(
+      "omit only the missing Debate B side's merits for which no evidence settled",
     );
     expect(skill).toContain(
       "Do not award the debate by default and do not synthesize missing merits",
     );
-    expect(skill).toContain(
-      "Completed debates with valid openings retain nonempty strongest-side evidence and every settled substantive concession",
+    expect(skill).not.toContain(
+      "require `no_verdict`, empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`",
     );
     expect(judge).toContain(
       "A pre-Round-1 timeout remains fully attributed in `protocol_failures`",
+    );
+    expect(judge).toContain(
+      "Preserve every strongest claim, evidence item, and concession that actually settled in every other debate and side",
+    );
+    expect(judge).toContain(
+      "Never fabricate an entry for a defaulted side",
     );
   });
 

@@ -265,9 +265,9 @@ The remaining failure proved that the two-phase debate startup had no bounded pr
 The minimal contract changes are:
 
 - additive board personas use `BoardPersona1` and `BoardPersona2` in validated YAML source order; at most two source entries and the existing ID/name collision checks provide uniqueness without a hash, executable helper, network request, or external computation;
-- every board member output requires `failure`; completed reports require an empty failure and full settled merits, while failed/timed-out reports require an explicit failure and empty opening, recommendation strings, challenges, answers, concessions, objections, and evidence;
+- every board member output requires `failure`; completed reports require an empty failure and full settled merits, while failed/timed-out reports require an explicit failure and preserve each opening, recommendation, challenge, answer, concession, objection, and evidence field exactly when its corresponding protocol evidence had already settled; only an immediate pre-merits failure is truthfully merits-empty;
 - debate startup readiness uses the same bounded 120-second deadline, one reminder, and 30-second grace; a startup timeout opens no substantive round and is passed to the judge as a complete attributed protocol failure;
-- the judge permits `no_verdict` and empty strongest/concession arrays only when corresponding settled merits are absent; a pre-Round-1 startup default cannot award the other side or synthesize content, while completed paths retain nonempty strongest-side evidence and all settled substantive concessions.
+- the judge permits `no_verdict` and missing strongest/concession entries only where corresponding per-debate, per-side merits are absent; any pre-Round-1 default makes the overall decision `no_verdict`, while a completed crossed debate remains fully represented and no entry is fabricated for a defaulted side.
 
 Focused GREEN:
 
@@ -279,3 +279,28 @@ bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
 ```
 
 The unchanged focused contracts continue to cover exact slash-input bytes, persona validation and path safety, one-batch spawning, runtime identity binding, six board rounds, five debate rounds, logical correlation, lossless peer-log reconciliation, strict read-only tools, deterministic rendering, and complete success-path semantics.
+
+### Final partial-evidence semantics closure
+
+The follow-up whole-branch review found two discard rules that were still broader than their schemas required: every failed board report was forced empty even after a valid opening or peer exchange, and one rigorous pre-Round-1 default globally emptied merits that had already settled in the other crossed debate.
+
+RED was captured with explicit late-failure and mixed-rigorous cases:
+
+```text
+bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
+73 pass
+2 fail
+```
+
+The board failure failed because all three member prompts still required every merits field to be empty. The rigorous case failed because the skill and judge still required global empty strongest/concession arrays whenever either advocate lacked an opening.
+
+The contracts now preserve board evidence field by field and debate evidence per debate and side. Immediate post-readiness board failure remains truthfully empty because no merits settled. A later failure retains every settled opening, challenge, answer, recommendation, concession, objection, and evidence item. In rigorous mode, any pre-Round-1 default still forces the overall `no_verdict`, but a completed crossed record remains fully represented and only unsupported merits for the defaulted debate side are absent.
+
+Focused GREEN:
+
+```text
+bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
+76 pass
+0 fail
+883 expect() calls
+```
