@@ -3,7 +3,7 @@ name: fusion-synthesizer
 description: Reconcile two completed structured fusion reports supplied in the task while preserving attribution and avoiding duplicate investigation.
 tools: read
 model: anthropic/claude-fable-5
-thinking-level: medium
+thinking-level: high
 output:
   type: object
   required: [decision, consensus, architect_only, builder_only, rejected, next_actions]

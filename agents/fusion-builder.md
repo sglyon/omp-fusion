@@ -3,7 +3,7 @@ name: fusion-builder
 description: Independently assess executability, minimal diff, runtime consequences, and verification for a proposed change without implementing it.
 tools: read, grep, glob, lsp
 model: openai-codex/gpt-5.6-sol
-thinking-level: high
+thinking-level: medium
 output:
   type: object
   required: [recommendation, reasoning, evidence, risks, confidence]

@@ -25,6 +25,11 @@ describe("fusion agents", () => {
     expect(byName.get("fusion-synthesizer")?.frontmatter.model).toBe("anthropic/claude-fable-5");
     expect(byName.get("fusion-gate-designer")?.frontmatter.model).toBe("anthropic/claude-fable-5");
     expect(byName.get("fusion-verifier")?.frontmatter.model).toBe("anthropic/claude-opus-4-8");
+    expect(byName.get("fusion-architect")?.frontmatter["thinking-level"]).toBe("high");
+    expect(byName.get("fusion-builder")?.frontmatter["thinking-level"]).toBe("medium");
+    expect(byName.get("fusion-synthesizer")?.frontmatter["thinking-level"]).toBe("high");
+    expect(byName.get("fusion-gate-designer")?.frontmatter["thinking-level"]).toBe("high");
+    expect(byName.get("fusion-verifier")?.frontmatter["thinking-level"]).toBe("medium");
     for (const doc of docs) expect(doc.frontmatter.output, doc.file).toBeDefined();
   });
 
