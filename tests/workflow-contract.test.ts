@@ -154,12 +154,15 @@ Read and follow \`skill://model-opinion\` for this request:
     expect(skill).toContain("failed role");
   });
 
-  test("fusion starts one fresh strict synthesizer only after the barrier", async () => {
+  test("fusion starts one fresh strict synthesizer with a named lossless envelope", async () => {
     const skill = await text("skills/model-fusion/SKILL.md");
+    const synthesizer = await text("agents/omp-fusion-synthesizer.md");
     const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
+    const envelope =
+      "{ architect: <exact architect result>, builder: <exact builder result> }";
 
     expect(YAML.parse(batchBlocks[1]![1])).toEqual({
-      context: "stageOneResults",
+      context: "stageOneEnvelope",
       tasks: [
         {
           name: "FusionSynthesis",
@@ -171,16 +174,49 @@ Read and follow \`skill://model-opinion\` for this request:
     });
     expect(skill).toContain("fresh synthesizer");
     expect(skill).toContain("after both stage-one roles have settled successfully");
-    expect(skill).toContain("original request");
-    expect(skill).toContain("exact structured Architect result");
-    expect(skill).toContain("exact structured Builder result");
-    expect(skill).toContain("Pass exactly those three values once");
+    expect(skill).toContain("original request unchanged as `task: request`");
+    expect(synthesizer).toContain("Consume the original request as the task");
+    expect(skill.split(envelope)).toHaveLength(2);
+    expect(synthesizer.split(envelope)).toHaveLength(2);
+    expect(skill).not.toContain("stageOneResults");
+    expect(skill).toContain("Each source result appears exactly once, unchanged");
+    expect(synthesizer).toContain("Each source result appears exactly once, unchanged");
+    expect(skill).toContain("role attribution is independent of list ordering");
+    expect(synthesizer).toContain("attribution is independent of list ordering");
     expect(skill).toContain("Do not summarize, normalize, or rewrite either result");
     expect(skill).toContain("Do not pass inherited role history");
     expect(skill).toContain("declared output schema");
     expect(skill).toContain("synthesizer spawn acknowledgement is not a result");
     expect(skill).toContain("settled synthesizer result");
     expect(skill.match(/schemaMode: "strict"/g)).toHaveLength(3);
+  });
+
+  test("fusion enforces the synthesis semantic postcondition", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+    const synthesizer = await text("agents/omp-fusion-synthesizer.md");
+
+    for (const contract of [skill, synthesizer]) {
+      expect(contract).toContain("every substantive role-specific or conflicting item");
+      expect(contract).toContain("matching `architect_only` or `builder_only` list");
+      expect(contract).toContain("`rejected` with a reason");
+      expect(contract).toContain("Consensus items must be supported by both inputs");
+    }
+    expect(skill).toContain("Treat any synthesis that violates this postcondition as invalid");
+    expect(skill).toContain("synthesis failure path");
+  });
+
+  test("fusion renders synthesis failure in the exact attributed order", async () => {
+    const skill = await text("skills/model-fusion/SKILL.md");
+
+    expect(skill).toContain(`SYNTHESIS — claude-fable-5
+<tool-reported failure>
+
+ARCHITECT — claude-fable-5
+<intact Architect Stage 1 report>
+
+BUILDER — gpt-5.6-sol
+<intact Builder Stage 1 report>`);
+    expect(skill).toContain("Do not retry or author a host synthesis");
   });
 
   test("fusion renders the complete attributed synthesis", async () => {

@@ -57,17 +57,14 @@ BUILDER — gpt-5.6-sol
 
 ## Stage 2 — fresh attributed synthesis
 
-After both stage-one roles have settled successfully, create `stageOneResults` as a lossless serialization containing exactly two values, in this order:
+After both stage-one roles have settled successfully, create `stageOneEnvelope` as a lossless named object exactly shaped `{ architect: <exact architect result>, builder: <exact builder result> }`, with no other keys. Each source result appears exactly once, unchanged. Bind each result to its named key from the retained Stage 1 item identity or job-ID-to-role mapping; role attribution is independent of list ordering.
 
-1. the exact structured Architect result;
-2. the exact structured Builder result.
-
-Pass exactly those three values once: pass the original request unchanged as `task: request`, and pass the two exact structured results as the batch-level `context: stageOneResults`. Do not summarize, normalize, or rewrite either result. Do not add repository context, host analysis, prior messages, instructions, acknowledgements, tool traces, or other material. Do not pass inherited role history.
+Pass exactly two inputs once to the fresh synthesizer: the original request unchanged as `task: request` and that named envelope as the batch-level `context: stageOneEnvelope`. Do not summarize, normalize, or rewrite either result. Do not add repository context, host analysis, prior messages, instructions, acknowledgements, tool traces, or other material. Do not pass inherited role history.
 
 Make one new native OMP `task` call with one fresh synthesizer after the barrier:
 
 ```yaml
-context: stageOneResults
+context: stageOneEnvelope
 tasks:
   - name: FusionSynthesis
     agent: omp-fusion-synthesizer
@@ -77,7 +74,22 @@ tasks:
 
 Use the synthesizer's declared output schema as the single schema source. Capture the synthesis item identity. A settled success or failure may return inline; a synthesizer spawn acknowledgement is not a result. Retain any job ID and wait for its `async-result` delivery. Do not render until a settled synthesizer result arrives, and do not issue another `task` call to poll, retry, or check settlement.
 
-If synthesis fails, render both complete stage-one reports plus the attributed tool-reported synthesis failure. Do not retry, replace the synthesizer, or author a host synthesis.
+Before rendering, compare the settled synthesis with both named source results. As a semantic postcondition, every substantive role-specific or conflicting item must appear in the matching `architect_only` or `builder_only` list or in `rejected` with a reason. Consensus items must be supported by both inputs. Treat any synthesis that violates this postcondition as invalid and follow the synthesis failure path; never repair, complete, or reclassify it on the host.
+
+If synthesis fails or is invalid, render exactly this order:
+
+```text
+SYNTHESIS — claude-fable-5
+<tool-reported failure>
+
+ARCHITECT — claude-fable-5
+<intact Architect Stage 1 report>
+
+BUILDER — gpt-5.6-sol
+<intact Builder Stage 1 report>
+```
+
+Keep both Stage 1 reports unchanged. Do not retry or author a host synthesis. Do not replace the synthesizer.
 
 ## Successful output
 
