@@ -708,25 +708,32 @@ describe("fusion agents", () => {
       "omp-fusion-board-member-opus",
     ] as const;
 
+    const memberCorrelationSentence =
+      "For every `READY_REQUEST`, `OPENING_REQUEST`, and `REVISION_REQUEST`, send the corresponding READY, OPENING, or REVISION with native `replyTo` set to the exact received request message ID.";
     for (const name of memberNames) {
       const body = byName.get(name)?.body;
       expect(body, name).toBeDefined();
-      for (const requestType of ["READY_REQUEST", "OPENING_REQUEST", "REVISION_REQUEST"]) {
-        expect(body, `${name}: ${requestType}`).toContain(requestType);
-      }
-      expect(body, name).toContain("native `replyTo`");
-      expect(body, name).toContain("exact received request message ID");
-      expect(body, name).toContain("stable thread ID");
-      expect(body, name).toContain("never substitutes");
+      expect(body, name).toContain(memberCorrelationSentence);
+      expect(body, name).toContain(
+        "The stable thread ID never substitutes for that native message ID.",
+      );
     }
 
     const chair = byName.get("omp-fusion-board-chair")?.body;
     expect(chair).toBeDefined();
-    expect(chair).toContain("missing or wrong native `replyTo`");
-    expect(chair).toContain("protocol-invalid readiness");
+    expect(chair).toContain(
+      "For each READY, OPENING, and REVISION response, require native `replyTo` to equal the exact received `READY_REQUEST`, `OPENING_REQUEST`, or `REVISION_REQUEST` message ID, respectively.",
+    );
+    expect(chair).toContain("Any missing or wrong native `replyTo` is protocol-invalid");
+    expect(chair).toContain(
+      "Invalid OPENING or REVISION responses are protocol violations and do not count toward their barrier.",
+    );
     expect(chair).toContain("must not be counted");
     expect(chair).toContain("terminate the entire room");
     expect(chair).toContain("before Round 2");
+    expect(chair).toContain(
+      "The reminder-and-continue path applies only to barriers after readiness; any readiness failure terminates the room.",
+    );
   });
 
   test("declare each role's complete structured output contract", async () => {
