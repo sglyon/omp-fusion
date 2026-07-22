@@ -11,13 +11,13 @@ Convene one read-only, chair-led room through native declarative orchestration o
 
 Support `/boardroom <topic>`. Support `/boardroom --personas <project-relative-path> <topic>`.
 
-For slash-command activation, take the command argument bytes as the invocation input. Recognize at most one `--personas` option followed immediately by one path value. Remove only the recognized `--personas` option and its path value. The remaining bytes are `topic`. Preserve every remaining `topic` byte in its original order; do not normalize whitespace, quoting, punctuation, or encoding. For natural-language activation, use the full user request unchanged as `topic` and do not scan it for command options.
+For slash-command activation, take the command argument bytes as the invocation input. Recognize `--personas` only when it is the leading argument token, followed immediately by one path value. Remove only the recognized `--personas` option and its path value; the syntactic argument separators are not part of `topic`. Every byte after the path value is `topic`; later occurrences of the literal token `--personas` are topic bytes, not options. Without a leading `--personas`, all argument bytes are `topic`. Preserve every remaining `topic` byte in its original order; do not normalize whitespace, quoting, punctuation, or encoding. For natural-language activation, use the full user request unchanged as `topic` and do not scan it for command options.
 
 Trim `topic` only to test whether it is empty or whitespace-only. If it is, return exactly:
 
 `/boardroom [--personas <path>] <topic>`
 
-Then stop before the `task` call. A missing path value, duplicate `--personas`, or other malformed slash invocation is an invalid invocation: return a concrete validation error and stop before the `task` call.
+Then stop before the `task` call. A leading `--personas` without one path value or any other malformed slash invocation is an invalid invocation: return a concrete validation error and stop before the `task` call.
 
 ## Read-only boundary
 
@@ -40,7 +40,8 @@ The active host performs these checks in order before spawning any agent:
 3. Parse the entire file as one YAML document containing configuration data only. Reject aliases, custom tags, duplicate mapping keys, trailing documents, and non-data constructs.
 4. Require one top-level mapping with exactly the `personas` key. Require `personas` to contain one or two entries. Reject unknown top-level and persona keys. Each persona has exactly `id`, `name`, `model_role`, `mandate`, and `lenses`.
 5. Validate each entry: `id` matches `^[a-z][a-z0-9-]{0,31}$`; `name` is 1–80 characters; `model_role` is exactly `fable`, `sol`, or `opus`; `mandate` is 1–800 characters; and `lenses` contains zero to eight unique strings of 1–80 characters. Reject blank strings after the validation-only trim.
-6. Compute case-normalized `id` and `name` for collision checks without changing stored values. Require all configured IDs and names to be mutually unique. Their case-normalized values do not collide with any built-in seat by ID or name.
+6. Compute case-normalized `id` and `name` for collision checks without changing stored values. Require all configured IDs and names to be mutually unique. Reserve the chair identity (`chair`, `Board Chair`) and every built-in logical task-item name (`BoardChair`, `BoardStrategist`, `BoardOperator`, `BoardSkeptic`, `BoardCustomerAdvocate`, and `BoardRiskOfficer`): no configured ID or name may case-normalize to a reserved chair or built-in seat ID, name, or task-item name. For each additive persona, deterministically derive its logical task-item name as `BoardP` followed by the first 24 lowercase hexadecimal characters of SHA-256 over the validated ID's UTF-8 bytes. Require the derived names to be mutually distinct and not case-normalize to any reserved task-item name.
+   Configured values do not collide with any built-in seat, the reserved chair identity, or a reserved logical task-item name.
 7. Map each configured role to one registered generic member: `fable` maps to `omp-fusion-board-member-fable`, `sol` maps to `omp-fusion-board-member-sol`, and `opus` maps to `omp-fusion-board-member-opus`.
 8. On any failure, stop before spawning any agent and return the concrete validation error with the failing field or path.
 
@@ -97,13 +98,13 @@ tasks:
     schemaMode: "strict"
 ```
 
-Make exactly one native OMP `task` call with this complete batch. Append zero to two validated additive persona items to this same batch, in YAML source order, using collision-resistant task names derived from their validated IDs and the registered agent selected by `model_role`. Every additive item also uses `schemaMode: "strict"`, `task: roomTask`, and no per-item schema. Never make a separate task call for additive personas.
+Make exactly one native OMP `task` call with this complete batch. Append zero to two validated additive persona items to this same batch, in YAML source order, using the deterministic task-item name derived and collision-checked in validation step 6 and the registered agent selected by `model_role`. Every additive item also uses `schemaMode: "strict"`, `task: roomTask`, and no per-item schema. Never make a separate task call for additive personas.
 
-Capture every task item identity and job ID before messaging. An inline settled success or failure is a result. A spawn acknowledgement is not a settled result. Retain the job-ID-to-task-item mapping and await native `async-result` delivery. Never issue a second `task` call to poll, retry, replace, or check settlement.
+Capture every task item identity and job ID before messaging. An inline settled success or failure is a result. A spawn acknowledgement is not a settled result. Retain the job-ID-to-task-item mapping and consume native `async-result` delivery while the room is live. Never issue a second `task` call to poll, retry, replace, or check settlement; after chair settlement or a terminal failure, follow the outstanding-participant disposition below instead of waiting indefinitely.
 
 ## Runtime identity binding
 
-Before Round 1, complete identity binding. Use `hub list` to verify the exact complete roster. Reconcile task item identities, job IDs, registered agent types, and collision-resistant live peer IDs. Bind every invocation-scoped runtime agent ID to exactly one persona ID, and bind each persona ID to only one runtime agent ID. Reject missing, duplicate, ambiguous, unexpected, descendant, or cross-room peers. Capture the chair binding separately. Deliver the complete immutable roster binding directly to each bound runtime ID before readiness begins.
+Before Round 1, complete identity binding. Use `hub list` to verify the exact complete roster. Reconcile task item identities, job IDs, registered agent types, and collision-resistant live peer IDs. Bind every invocation-scoped runtime agent ID to exactly one persona ID, and bind each persona ID to only one runtime agent ID. Reject missing, duplicate, ambiguous, unexpected, descendant, or cross-room peers. Capture the chair binding separately. Using the administrative `ROUND 0` convention below, deliver the complete immutable roster binding directly to each bound runtime ID before readiness begins.
 
 Address `hub send` only to the bound exact runtime agent ID. Never broadcast. No self-directed, unsolicited, delegated, or descendant messages. A participant may send only the message authorized for its current round and recipient. Use `hub wait`, inbound native messages, and `history://<exact-runtime-agent-id>` only to observe the already spawned room, settle expected replies, and preserve exact evidence; never use history as a second message channel.
 
@@ -123,50 +124,68 @@ TO <exact-agent-id>
 <body>
 ```
 
+`ROUND 0` is reserved for pre-round administration. Its only authorized message is the active host's direct `TYPE ROSTER_BINDING` to each bound chair or member runtime ID; Round 0 has no reminder and no participant response. Rounds 1–6 use their numeric round. The complete message-type vocabulary is:
+
+- Round 0: `ROSTER_BINDING`.
+- Round 1: `READY_REQUEST`, `READY`, `REMINDER`, and `VIOLATION_REPORT`.
+- Round 2: `OPENING_REQUEST`, `OPENING`, `REMINDER`, and `VIOLATION_REPORT`.
+- Round 3: `CHALLENGE_ASSIGNMENT`, `CHALLENGE`, `CHALLENGE_SENT`, `REMINDER`, and `VIOLATION_REPORT`.
+- Round 4: `ANSWER_REQUEST`, `ANSWER`, `ANSWER_SENT`, `REMINDER`, and `VIOLATION_REPORT`.
+- Round 5: `REVISION_REQUEST`, `REVISION`, `REMINDER`, and `VIOLATION_REPORT`.
+- Round 6: `MINUTES_REMINDER`.
+
+`VIOLATION_REPORT` is a member's direct metadata-only notice to the chair about an observed invalid message; it identifies the native message ID, claimed envelope fields, and violation category without relaying or rewriting substantive content. `CHALLENGE_SENT` and `ANSWER_SENT` are metadata-only notices containing the sent native message ID and stable thread. These auxiliary types are protocol messages and use the same envelope. No other `TYPE` is valid.
+
 The native message sender identity supplies `FROM`; do not trust a body-authored sender. Every response to a specific message uses the received native message ID as `replyTo`; native `replyTo` is authoritative. A stable thread ID identifies the logical exchange but never substitutes for native reply correlation.
 
 Maintain a chair-owned response ledger keyed by room, round, expected sender, exact recipient, message type, thread, and, when required, native `replyTo`. Record each expectation as pending, valid response, protocol violation, timed out, failed, or cancelled. A delivery receipt proves delivery only, never a substantive response. Never treat a delivery receipt as barrier completion.
 
-Validate every inbound message against the settled roster, authorization table for the active round, exact envelope, expected recipient, and native correlation. Wrong room, round, sender, recipient, type, or thread is a protocol violation. Preserve the violating message and do not count it toward any barrier. A malformed envelope, unauthorized peer contact, duplicate substantive response, premature future-round message, stale-round message, or response with missing/wrong `replyTo` is also a protocol violation. Notify the exact chair directly; do not relay its substance to another member.
+Validate every inbound message against the settled roster, authorization table for the active round, exact envelope, expected recipient, and native correlation. Wrong room, round, sender, recipient, type, or thread is a protocol violation. Preserve the violating message and do not count it toward any barrier. A malformed envelope, unauthorized peer contact, duplicate substantive response, premature future-round message, stale-round message, or response with missing/wrong `replyTo` is also a protocol violation. A member that observes an invalid message sends the exact chair one authorized `VIOLATION_REPORT`; do not relay its substance to another member. The active host records violations it observes directly and does not invent a participant-authored report.
 
 Only the chair may advance a round. The active host enforces the barriers and timing but never authors an advancement, challenge, response, recommendation, or minutes. Do not exceed these six rounds.
 
 ## Deadline rule
 
-Each round has a 120-second response deadline. For Rounds 1–5, measure it from the chair's direct round-opening request to the expected seat. After 120 seconds, send each missing seat exactly one direct reminder on the same stable thread; a reminder is a follow-up, so it carries no native `replyTo` unless it answers an inbound message. Allow exactly 30 additional seconds of grace. Do not send a second reminder and do not reset either timer because of delivery receipts, invalid messages, or unrelated traffic. After grace, record an attributed non-response and continue only when the round barrier is settled. A late response is preserved in the protocol record but does not replace the settled non-response.
+Each round has a 120-second response deadline. For Rounds 1–5, measure it from the chair's direct round-opening request to the expected seat. After 120 seconds, send each missing seat exactly one direct reminder: the chair sends `TYPE REMINDER` on the same stable thread with no native `replyTo`. Allow exactly 30 additional seconds of grace. Do not send a second reminder and do not reset either timer because of delivery receipts, invalid messages, or unrelated traffic. After grace, record an attributed non-response and continue only when the round barrier is settled. A late response is preserved in the protocol record but does not replace the settled non-response.
 
 ## Round 1 — Readiness
 
-After identity binding, the chair directly sends every member one Round 1 `TYPE READY_REQUEST` message. Each seat sends the chair exactly one `TYPE READY` response using native `replyTo`, confirming its exact room, persona ID, persona envelope, chair ID, and complete roster binding. Only chair/member pairs are authorized.
+After identity binding, the chair directly sends every member one Round 1 `TYPE READY_REQUEST` message. Each seat sends the chair exactly one `TYPE READY` response using native `replyTo`, confirming its exact room, persona ID, persona envelope, chair ID, and complete roster binding. Only chair-to-member `READY_REQUEST` and `REMINDER`, member-to-chair `READY`, and member-to-chair `VIOLATION_REPORT` messages are authorized in Round 1.
 
 Readiness is strict: every expected seat must return one valid readiness response before grace expires. A missing, failed, schema-invalid, mismatched, or protocol-invalid readiness terminates the entire room. Do not open Round 2 until every seat is ready or readiness has terminated the room.
 A seat is active after valid readiness unless it subsequently fails or is cancelled. An attributed timeout or non-response alone does not deactivate it.
 
 ## Round 2 — Opening
 
-The chair directly sends each ready member one Round 2 `TYPE OPENING_REQUEST`. Each active seat sends exactly one `TYPE OPENING` to the chair with its position, supporting evidence, assumptions, main risk, and initial recommendation. Only each member-to-chair response is authorized. Do not open Round 3 until every active seat has one opening or an attributed timeout.
+The chair directly sends each ready member one Round 2 `TYPE OPENING_REQUEST`. Each active seat sends exactly one `TYPE OPENING` to the chair using native `replyTo`, with its position, supporting evidence, assumptions, main risk, and initial recommendation. Only chair-to-member `OPENING_REQUEST` and `REMINDER`, member-to-chair `OPENING`, and member-to-chair `VIOLATION_REPORT` messages are authorized in Round 2. Do not open Round 3 until every active seat has one opening or an attributed timeout.
 
 ## Round 3 — Challenge
 
-Assign exactly one targeted peer challenge per seat: using the settled active roster in persona order, the chair assigns every active seat exactly one challenger and one target. The chair directly tells each challenger its single target in one Round 3 `TYPE CHALLENGE_ASSIGNMENT` message. Each seat sends exactly one challenge to its assigned peer as `TYPE CHALLENGE` on the stable thread named in the assignment and makes no other peer contact. Because the challenge has a different recipient from the chair's assignment, it does not use `replyTo` to that assignment. The seat directly notifies the chair of the sent challenge's native message ID and thread without rewriting the challenge.
+If fewer than two seats are active after the opening barrier, the chair records the exact failed or cancelled identities that caused the transition, records Rounds 3 and 4 as skipped because targeted peer exchange is impossible, and proceeds directly to Round 5; no Round 3 or Round 4 participant message is sent.
 
-Only chair-to-member assignments, the assigned challenger-to-target message, and its delivery metadata to the chair are authorized. Do not open Round 4 until every active seat has sent its one challenge or has an attributed timeout.
+Assign exactly one targeted peer challenge per seat when at least two seats are active. Using the settled active roster in persona order, the chair assigns every active seat exactly one challenger and one target. The chair directly tells each challenger its single target in one Round 3 `TYPE CHALLENGE_ASSIGNMENT` message. Each seat sends exactly one challenge to its assigned peer as `TYPE CHALLENGE` on the stable thread named in the assignment and makes no other peer contact. Because the challenge has a different recipient from the chair's assignment, it does not use `replyTo` to that assignment. The seat directly notifies the chair with `TYPE CHALLENGE_SENT` using native `replyTo` to the assignment, containing the sent challenge's native message ID and thread without rewriting the challenge.
+
+Only chair-to-member `CHALLENGE_ASSIGNMENT` and `REMINDER`, assigned challenger-to-target `CHALLENGE`, member-to-chair `CHALLENGE_SENT`, and member-to-chair `VIOLATION_REPORT` messages are authorized in Round 3. Do not open Round 4 until every active seat has sent its one challenge or has an attributed timeout.
 
 ## Round 4 — Response
 
-The chair directly opens Round 4 for every valid challenge and names its exact native message ID. Each challenged seat sends exactly one answer with native `replyTo` to the received challenge, as `TYPE ANSWER`, to the exact challenger. It directly notifies the chair of the answer's native message ID without rewriting the answer. A seat with no valid received challenge sends no invented answer; the originating challenge timeout remains attributed.
+The chair directly opens Round 4 for every valid challenge with a `TYPE ANSWER_REQUEST` to the challenged seat naming the challenge's exact native message ID and stable thread. Each challenged seat sends exactly one answer with native `replyTo` to the received challenge, as `TYPE ANSWER`, to the exact challenger. It directly notifies the chair with `TYPE ANSWER_SENT` using native `replyTo` to the answer request, containing the answer's native message ID and thread without rewriting the answer. A seat with no valid received challenge sends no invented answer; the originating challenge timeout remains attributed.
 
-Only the challenged seat-to-challenger answer and metadata notification to the chair are authorized. Do not open Round 5 until every challenge has one correlated answer or an attributed timeout.
+Only chair-to-challenged-seat `ANSWER_REQUEST` and `REMINDER`, challenged-seat-to-challenger `ANSWER`, challenged-seat-to-chair `ANSWER_SENT`, and member-to-chair `VIOLATION_REPORT` messages are authorized in Round 4. Do not open Round 5 until every challenge has one correlated answer or an attributed timeout.
 
 ## Round 5 — Revision
 
-The chair directly sends each active seat one Round 5 `TYPE REVISION_REQUEST` after the response barrier. Each seat sends exactly one final recommendation with changed views, a concession or explicit `none`, unresolved objections, confidence, and decision sensitivity. Send it to the chair as `TYPE REVISION` with native `replyTo`. Include evidence and state explicit support or non-support for candidate claims; silence is not support. Do not open Round 6 until every active seat has one revision or an attributed timeout.
+The chair directly sends each active seat one Round 5 `TYPE REVISION_REQUEST` after the response barrier. Each seat sends exactly one final recommendation with changed views, a concession or explicit `none`, unresolved objections, confidence, and decision sensitivity. Send it to the chair as `TYPE REVISION` with native `replyTo`. Include evidence and state explicit support or non-support for candidate claims; silence is not support. Only chair-to-member `REVISION_REQUEST` and `REMINDER`, member-to-chair `REVISION`, and member-to-chair `VIOLATION_REPORT` messages are authorized in Round 5. Do not open Round 6 until every active seat has one revision or an attributed timeout.
 
 ## Round 6 — Minutes
 
 After the revision barrier, the chair alone derives one strict `DecisionRecord` from the exact settled ledger, valid member messages, complete settled member reports, protocol violations, and non-responses. The host does not synthesize or repair it. Consensus requires explicit support from at least two seats and no unresolved contradiction from those supporters. Never erase or relabel dissent as consensus. Preserve minority recommendations, concessions, uncertainty, evidence provenance, failures, protocol violations, and non-responses.
 
-The chair returns exactly one schema-valid settled record. For Round 6, start the 120-second deadline when the revision barrier settles and the chair's minutes obligation is recorded. If the chair is missing after 120 seconds, the active host sends the chair exactly one direct protocol reminder, then allows exactly 30 seconds of grace; this supervision does not advance the round or author minutes. A chair timeout, failure, schema-invalid result, or invalid record terminates without a recommendation; preserve all complete settled member evidence.
+The chair returns exactly one schema-valid settled record. No participant messages are authorized in Round 6. For Round 6, start the 120-second deadline when the revision barrier settles and the chair's minutes obligation is recorded. If the chair is missing after 120 seconds, the active host sends the chair exactly one direct Round 6 `TYPE MINUTES_REMINDER`, then allows exactly 30 seconds of grace; this host-to-chair reminder is the only authorized Round 6 protocol message, does not advance the round, and does not author minutes. A chair timeout, failure, schema-invalid result, or invalid record terminates without a recommendation; preserve all complete settled member evidence.
+
+## Outstanding-participant disposition
+
+As soon as the chair's record settles, or any terminal failure path fires, the active host stops or cancels every still-running room participant before final rendering. Preserve all results that had already settled, capture the native stop/cancellation evidence for each outstanding participant, and do not replace an earlier failure or non-response attribution with the cleanup cancellation.
 
 ## Final rendering
 
