@@ -699,6 +699,36 @@ describe("fusion agents", () => {
     }
   });
 
+  test("enforces native request-message correlation throughout the boardroom", async () => {
+    const docs = await agentDocs();
+    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const memberNames = [
+      "omp-fusion-board-member-fable",
+      "omp-fusion-board-member-sol",
+      "omp-fusion-board-member-opus",
+    ] as const;
+
+    for (const name of memberNames) {
+      const body = byName.get(name)?.body;
+      expect(body, name).toBeDefined();
+      for (const requestType of ["READY_REQUEST", "OPENING_REQUEST", "REVISION_REQUEST"]) {
+        expect(body, `${name}: ${requestType}`).toContain(requestType);
+      }
+      expect(body, name).toContain("native `replyTo`");
+      expect(body, name).toContain("exact received request message ID");
+      expect(body, name).toContain("stable thread ID");
+      expect(body, name).toContain("never substitutes");
+    }
+
+    const chair = byName.get("omp-fusion-board-chair")?.body;
+    expect(chair).toBeDefined();
+    expect(chair).toContain("missing or wrong native `replyTo`");
+    expect(chair).toContain("protocol-invalid readiness");
+    expect(chair).toContain("must not be counted");
+    expect(chair).toContain("terminate the entire room");
+    expect(chair).toContain("before Round 2");
+  });
+
   test("declare each role's complete structured output contract", async () => {
     const docs = await agentDocs();
     const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
