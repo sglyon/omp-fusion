@@ -840,6 +840,28 @@ TO <exact-agent-id>
 });
 
 describe("package manifest", () => {
+  test("delimits exact slash-command input in both thin adapters", async () => {
+    const boundary =
+      "This adapter instruction itself is excluded from input; every byte after the following newline through end-of-message is exact slash-command input:";
+    const adapters = [
+      ["boardroom", "model-boardroom"],
+      ["debate", "model-debate"],
+    ] as const;
+
+    for (const [commandName, skillName] of adapters) {
+      const command = await Bun.file(
+        path.join(root, "commands", `${commandName}.md`),
+      ).text();
+
+      expect(command, commandName).toContain(
+        `Read and follow \`skill://${skillName}\` for this request. ${boundary}\n{{ARGUMENTS}}`,
+      );
+      expect(command.trimEnd().endsWith("{{ARGUMENTS}}"), commandName).toBe(
+        true,
+      );
+    }
+  });
+
   test("registers exactly the five intended commands", async () => {
     const manifest = await Bun.file(path.join(root, "package.json")).json();
 
