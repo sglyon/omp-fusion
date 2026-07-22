@@ -12,6 +12,26 @@ function frontmatter(document: string): Record<string, unknown> {
   return YAML.parse(match![1]) as Record<string, unknown>;
 }
 
+function mandatoryNativeClaims(document: string): string[] {
+  return document.split(/[.!?;\n]+/).filter(clause => {
+    const normalized = clause
+      .replaceAll("`", "")
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    const namesNativeId = /\bnative (?:replyto|message id)\b/.test(normalized);
+    const makesMandatory =
+      /\b(?:authoritative|authority|required|requires?|mandatory|must|exact(?:ly)? match|barrier)\b/.test(
+        normalized,
+      );
+    const negatesMandate =
+      /\b(?:never|not|no|optional|non authoritative|supplemental only)\b/.test(
+        normalized,
+      );
+    return namesNativeId && makesMandatory && !negatesMandate;
+  });
+}
+
 describe("fusion workflows", () => {
   test("opinion issues one exact two-item task batch", async () => {
     const skill = await text("skills/model-opinion/SKILL.md");
@@ -739,10 +759,21 @@ TO <exact-agent-id>
       "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
     );
     expect(skill).toContain(
-      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID",
+      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.",
     );
-    expect(skill).toContain("Never invent a native message ID");
-    expect(skill).not.toContain("native `replyTo` is authoritative");
+    expect(mandatoryNativeClaims(skill)).toEqual([]);
+    expect(skill).toContain(
+      "`VIOLATION_REPORT` envelope `MSG` is the report's own unique deterministic logical ID, distinct from payload `OFFENDING_MSG <logical-message-id-or-none>`.",
+    );
+    expect(skill).toContain(
+      "The payload uses `OFFENDING_MSG none` when the offending message is absent, its envelope is malformed, or it has no valid logical `MSG`.",
+    );
+    expect(skill).toContain(
+      "`CHALLENGE_SENT` uses `IN_REPLY_TO` equal to the exact CHALLENGE_ASSIGNMENT request `MSG` and payload `SENT_MSG <challenge-logical-message-id>`.",
+    );
+    expect(skill).toContain(
+      "`ANSWER_SENT` uses `IN_REPLY_TO` equal to the exact ANSWER_REQUEST `MSG` and payload `SENT_MSG <answer-logical-message-id>`.",
+    );
     expect(skill).toContain(
       "A delivery receipt proves delivery only, never a substantive response",
     );
@@ -1068,10 +1099,9 @@ TO <exact-agent-id>
       "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
     );
     expect(skill).toContain(
-      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID",
+      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.",
     );
-    expect(skill).toContain("Never invent a native message ID");
-    expect(skill).not.toContain("Native `replyTo` is authoritative");
+    expect(mandatoryNativeClaims(skill)).toEqual([]);
     expect(skill).toContain(
       "Address every native `hub send` to the bound exact opponent runtime agent ID",
     );

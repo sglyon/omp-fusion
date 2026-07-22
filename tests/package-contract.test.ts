@@ -713,25 +713,54 @@ describe("fusion agents", () => {
       "omp-fusion-debate-advocate-sol",
       "omp-fusion-debate-judge",
     ] as const;
-    const envelopeFields = [
-      "ROOM",
-      "ROUND",
-      "TYPE",
-      "THREAD",
-      "MSG",
-      "IN_REPLY_TO",
-      "TO",
-    ];
+    const boardEnvelope = `ROOM <invocation-id>
+ROUND <number>
+TYPE <message-type>
+THREAD <stable-thread-id>
+MSG <logical-message-id>
+IN_REPLY_TO <logical-message-id-or-none>
+TO <exact-agent-id>
+<payload>`;
+    const debateEnvelope = `ROOM <debate-id>
+ROUND <number>
+TYPE <message-type>
+THREAD <stable-thread-id>
+MSG <logical-message-id>
+IN_REPLY_TO <logical-message-id-or-none>
+TO <exact-agent-id>
+<payload>`;
+    const supplementalNativeRule =
+      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
+    const mandatoryNativeClaims = (body: string) =>
+      body.split(/[.!?;\n]+/).filter(clause => {
+        const normalized = clause
+          .replaceAll("`", "")
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .toLowerCase();
+        const namesNativeId = /\bnative (?:replyto|message id)\b/.test(normalized);
+        const makesMandatory =
+          /\b(?:authoritative|authority|required|requires?|mandatory|must|exact(?:ly)? match|barrier)\b/.test(
+            normalized,
+          );
+        const negatesMandate =
+          /\b(?:never|not|no|optional|non authoritative|supplemental only)\b/.test(
+            normalized,
+          );
+        return namesNativeId && makesMandatory && !negatesMandate;
+      });
 
-    for (const name of [...boardNames, ...debateNames]) {
-      const body = byName.get(name)?.body;
-      expect(body, name).toBeDefined();
-      for (const field of envelopeFields) {
-        expect(body, `${name}:${field}`).toContain(field);
-      }
-      expect(body, name).toContain("logical");
-      expect(body, name).not.toMatch(/native `replyTo` is authoritative/i);
-      expect(body, name).not.toMatch(/require(?:s|d)? native `replyTo`/i);
+    for (const name of boardNames) {
+      const body = byName.get(name)?.body ?? "";
+      expect(body, name).toContain(boardEnvelope);
+      expect(body, name).toContain(supplementalNativeRule);
+      expect(mandatoryNativeClaims(body), name).toEqual([]);
+    }
+    for (const name of debateNames) {
+      const body = byName.get(name)?.body ?? "";
+      expect(body, name).toContain(debateEnvelope);
+      expect(body, name).toContain(supplementalNativeRule);
+      expect(mandatoryNativeClaims(body), name).toEqual([]);
     }
 
     for (const name of boardNames.slice(1)) {
@@ -742,11 +771,26 @@ describe("fusion agents", () => {
       expect(body, name).toContain(
         "A CHALLENGE is a new request with `IN_REPLY_TO none`; its ANSWER uses a new deterministic logical `MSG` and echoes the challenge `MSG` in `IN_REPLY_TO`.",
       );
+      expect(body, name).toContain(
+        "CHALLENGE_SENT sets `IN_REPLY_TO` to the exact CHALLENGE_ASSIGNMENT request `MSG` and its payload names `SENT_MSG <challenge-logical-message-id>`.",
+      );
+      expect(body, name).toContain(
+        "ANSWER_SENT sets `IN_REPLY_TO` to the exact ANSWER_REQUEST `MSG` and its payload names `SENT_MSG <answer-logical-message-id>`.",
+      );
+      expect(body, name).toContain(
+        "A VIOLATION_REPORT uses its own unique envelope `MSG`; its payload names `OFFENDING_MSG <logical-message-id-or-none>`, using `none` when the offending message is absent, malformed, or has no valid logical `MSG`.",
+      );
     }
 
     const chair = byName.get("omp-fusion-board-chair")?.body ?? "";
     expect(chair).toContain(
       "Validate room, round, native sender, exact recipient, type, thread, logical `MSG`, and logical `IN_REPLY_TO` before counting a response.",
+    );
+    expect(chair).toContain(
+      "CHALLENGE_SENT must echo the exact CHALLENGE_ASSIGNMENT request `MSG` in `IN_REPLY_TO` and name `SENT_MSG <challenge-logical-message-id>` in its payload; ANSWER_SENT must echo the exact ANSWER_REQUEST `MSG` in `IN_REPLY_TO` and name `SENT_MSG <answer-logical-message-id>` in its payload.",
+    );
+    expect(chair).toContain(
+      "A VIOLATION_REPORT has its own unique envelope `MSG`, distinct from payload `OFFENDING_MSG <logical-message-id-or-none>`; `OFFENDING_MSG` is `none` when the offending message is absent, malformed, or has no valid logical `MSG`.",
     );
     expect(chair).toContain(
       "Invalid READY correlation terminates the entire room before Round 2; invalid later correlation is preserved as a protocol violation and does not count toward its barrier.",
