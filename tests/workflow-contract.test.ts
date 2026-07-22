@@ -53,22 +53,73 @@ const fixtureObligations: Record<string, number> = {
   "5:CLOSING": 1,
 };
 
-function fixtureEnvelope(
+type ParsedFixtureEnvelope = {
+  room: string;
+  round: number;
+  type: string;
+  thread: string;
+  msg: string;
+  inReplyTo: string;
+  to: string;
+  payload: string;
+};
+
+function opponentOf(side: DebateSide): DebateSide {
+  return side === "affirmative" ? "negative" : "affirmative";
+}
+
+function fixtureLogicalId(
   side: DebateSide,
   round: number,
   type: string,
   sequence: number,
 ): string {
-  const recipient =
-    side === "affirmative" ? fixtureAgentIds.negative : fixtureAgentIds.affirmative;
+  return `fixture::${fixtureAgentIds[side]}::r${round}::${type.toLowerCase()}::s${sequence}`;
+}
+
+function fixtureEnvelope(
+  side: DebateSide,
+  round: number,
+  type: string,
+  sequence: number,
+  thread: string,
+  inReplyTo = "none",
+): string {
   return `ROOM fixture
 ROUND ${round}
 TYPE ${type}
-THREAD fixture-thread
-MSG fixture::${fixtureAgentIds[side]}::r${round}::${type.toLowerCase()}::s${sequence}
-IN_REPLY_TO none
-TO ${recipient}
+THREAD ${thread}
+MSG ${fixtureLogicalId(side, round, type, sequence)}
+IN_REPLY_TO ${inReplyTo}
+TO ${fixtureAgentIds[opponentOf(side)]}
 payload-${side}-${round}-${type}-${sequence}`;
+}
+
+function parseFixtureEnvelope(envelope: string): ParsedFixtureEnvelope | undefined {
+  const lines = envelope.split("\n");
+  if (lines.length !== 8 || lines[7]!.length === 0) return undefined;
+
+  const room = /^ROOM (\S+)$/.exec(lines[0]!)?.[1];
+  const roundText = /^ROUND ([1-9]\d*)$/.exec(lines[1]!)?.[1];
+  const type = /^TYPE ([A-Z_]+)$/.exec(lines[2]!)?.[1];
+  const thread = /^THREAD (\S+)$/.exec(lines[3]!)?.[1];
+  const msg = /^MSG (\S+)$/.exec(lines[4]!)?.[1];
+  const inReplyTo = /^IN_REPLY_TO (\S+)$/.exec(lines[5]!)?.[1];
+  const to = /^TO (\S+)$/.exec(lines[6]!)?.[1];
+  if (!room || !roundText || !type || !thread || !msg || !inReplyTo || !to) {
+    return undefined;
+  }
+
+  return {
+    room,
+    round: Number(roundText),
+    type,
+    thread,
+    msg,
+    inReplyTo,
+    to,
+    payload: lines[7]!,
+  };
 }
 
 function completeDebateFixture(): {
@@ -80,6 +131,10 @@ function completeDebateFixture(): {
     negative: [],
   };
   const audit: AuditFixtureEntry[] = [];
+  const questionThreads: Record<DebateSide, string[]> = {
+    affirmative: ["question-affirmative-1", "question-affirmative-2"],
+    negative: ["question-negative-1", "question-negative-2"],
+  };
   let at = 0;
   const rounds = [
     [1, "OPENING", 1],
@@ -93,9 +148,25 @@ function completeDebateFixture(): {
     const sides: DebateSide[] = ["affirmative", "negative"];
     for (const side of sides) {
       audit.push({ kind: "ROUND_OPEN", side, round, at: at++ });
-      const opponent = side === "affirmative" ? "negative" : "affirmative";
+      const opponent = opponentOf(side);
       for (let sequence = 1; sequence <= count; sequence += 1) {
-        const envelope = fixtureEnvelope(side, round, type, sequence);
+        const questionSide = type === "ANSWER" ? opponent : side;
+        const thread =
+          type === "QUESTION" || type === "ANSWER"
+            ? questionThreads[questionSide][sequence - 1]!
+            : `${side}-round-${round}-${type.toLowerCase()}`;
+        const inReplyTo =
+          type === "ANSWER"
+            ? fixtureLogicalId(opponent, 2, "QUESTION", sequence)
+            : "none";
+        const envelope = fixtureEnvelope(
+          side,
+          round,
+          type,
+          sequence,
+          thread,
+          inReplyTo,
+        );
         logs[side].push({
           direction: "sent",
           peer_id: fixtureAgentIds[opponent],
@@ -124,9 +195,14 @@ function reconcileDebateFixture(
     (entry): entry is Extract<AuditFixtureEntry, { kind: "SENT" | "RECEIVED" }> =>
       entry.kind !== "ROUND_OPEN",
   );
+  const parsedSent: Array<{
+    side: DebateSide;
+    envelope: ParsedFixtureEnvelope;
+  }> = [];
+  const logicalMessages = new Set<string>();
 
   for (const side of sides) {
-    const opponent = side === "affirmative" ? "negative" : "affirmative";
+    const opponent = opponentOf(side);
     if (logs[side].length === 0) failures.push(`${side}: empty log`);
 
     const sent = logs[side].filter(entry => entry.direction === "sent");
@@ -143,6 +219,61 @@ function reconcileDebateFixture(
     }
 
     for (const entry of logs[side]) {
+      const senderSide = entry.direction === "sent" ? side : opponent;
+      const expectedPeer = fixtureAgentIds[opponent];
+      if (entry.peer_id !== expectedPeer) {
+        failures.push(
+          `${side}: ${entry.direction === "sent" ? "sent" : "received"} peer mismatch`,
+        );
+      }
+
+      const envelope = parseFixtureEnvelope(entry.envelope);
+      if (!envelope) {
+        failures.push(`${senderSide}: malformed envelope`);
+      } else {
+        const expectedRecipient =
+          entry.direction === "sent"
+            ? fixtureAgentIds[opponent]
+            : fixtureAgentIds[side];
+        if (envelope.to !== expectedRecipient) {
+          failures.push(`${senderSide}: invalid recipient`);
+        }
+        if (envelope.room !== "fixture") {
+          failures.push(`${senderSide}: invalid room`);
+        }
+
+        const obligationKey = `${envelope.round}:${envelope.type}`;
+        if (!(obligationKey in fixtureObligations)) {
+          failures.push(`${senderSide}: invalid round or type`);
+        }
+
+        const logicalPrefix = `fixture::${fixtureAgentIds[senderSide]}::r${envelope.round}::${envelope.type.toLowerCase()}::s`;
+        const sequenceText = envelope.msg.startsWith(logicalPrefix)
+          ? envelope.msg.slice(logicalPrefix.length)
+          : "";
+        if (!/^[1-9]\d*$/.test(sequenceText)) {
+          failures.push(`${senderSide}: invalid logical message ID`);
+        }
+        if (entry.direction === "sent") {
+          if (logicalMessages.has(envelope.msg)) {
+            failures.push(`${senderSide}: duplicate logical message ID`);
+          }
+          logicalMessages.add(envelope.msg);
+          parsedSent.push({ side, envelope });
+        }
+
+        if (envelope.type === "QUESTION") {
+          if (envelope.inReplyTo !== "none") {
+            failures.push(`${senderSide}: invalid question correlation`);
+          }
+        } else if (
+          envelope.type !== "ANSWER" &&
+          envelope.inReplyTo !== "none"
+        ) {
+          failures.push(`${senderSide}: invalid logical correlation`);
+        }
+      }
+
       const expectedKind = entry.direction === "sent" ? "SENT" : "RECEIVED";
       const auditCopies = messageAudit.filter(
         notice =>
@@ -156,15 +287,63 @@ function reconcileDebateFixture(
     }
 
     for (const [key, expectedCount] of Object.entries(fixtureObligations)) {
-      const [roundText, type] = key.split(":");
-      const count = sent.filter(
-        entry =>
-          entry.envelope.includes(`ROUND ${roundText}\n`) &&
-          entry.envelope.includes(`TYPE ${type}\n`),
-      ).length;
+      const count = sent.filter(entry => {
+        const envelope = parseFixtureEnvelope(entry.envelope);
+        return envelope && `${envelope.round}:${envelope.type}` === key;
+      }).length;
       if (count !== expectedCount) {
         failures.push(`${side}: ${key} obligation ${count}/${expectedCount}`);
       }
+
+      const [roundText, type] = key.split(":");
+      const expectedIds = Array.from(
+        { length: expectedCount },
+        (_, index) =>
+          fixtureLogicalId(side, Number(roundText), type!, index + 1),
+      );
+      const actualIds = sent
+        .map(entry => parseFixtureEnvelope(entry.envelope))
+        .filter(
+          (envelope): envelope is ParsedFixtureEnvelope =>
+            envelope?.round === Number(roundText) && envelope.type === type,
+        )
+        .map(envelope => envelope.msg);
+      if (actualIds.join("\u0000") !== expectedIds.join("\u0000")) {
+        failures.push(`${side}: invalid logical message ID`);
+      }
+    }
+  }
+
+  const questions = parsedSent.filter(
+    entry => entry.envelope.type === "QUESTION",
+  );
+  if (new Set(questions.map(entry => entry.envelope.thread)).size !== questions.length) {
+    failures.push("duplicate question thread");
+  }
+  for (const answer of parsedSent.filter(
+    entry => entry.envelope.type === "ANSWER",
+  )) {
+    const questionMatches = questions.filter(
+      question =>
+        question.side === opponentOf(answer.side) &&
+        question.envelope.to === fixtureAgentIds[answer.side] &&
+        question.envelope.msg === answer.envelope.inReplyTo &&
+        question.envelope.thread === answer.envelope.thread,
+    );
+    if (questionMatches.length !== 1) {
+      failures.push(`${answer.side}: invalid answer correlation`);
+    }
+  }
+  for (const question of questions) {
+    const answerCopies = parsedSent.filter(
+      answer =>
+        answer.side === opponentOf(question.side) &&
+        answer.envelope.type === "ANSWER" &&
+        answer.envelope.inReplyTo === question.envelope.msg &&
+        answer.envelope.thread === question.envelope.thread,
+    );
+    if (answerCopies.length !== 1) {
+      failures.push(`${opponentOf(question.side)}: invalid answer correlation`);
     }
   }
 
@@ -177,27 +356,26 @@ function reconcileDebateFixture(
     );
     if (copies.length !== 1) failures.push(`duplicate ${notice.kind} audit`);
 
-    const round = Number(/\nROUND (\d+)\n/.exec(`\n${notice.envelope}\n`)?.[1]);
+    const envelope = parseFixtureEnvelope(notice.envelope);
     const senderSide =
-      notice.kind === "SENT"
-        ? notice.side
-        : notice.side === "affirmative"
-          ? "negative"
-          : "affirmative";
+      notice.kind === "SENT" ? notice.side : opponentOf(notice.side);
+    if (!envelope) {
+      failures.push(`${senderSide}: malformed envelope`);
+      continue;
+    }
     const authorization = audit.find(
       entry =>
         entry.kind === "ROUND_OPEN" &&
         entry.side === senderSide &&
-        entry.round === round,
+        entry.round === envelope.round,
     );
     if (!authorization || authorization.at >= notice.at) {
-      failures.push(`${senderSide}: premature round ${round}`);
+      failures.push(`${senderSide}: premature round ${envelope.round}`);
     }
   }
 
   for (const notice of messageAudit.filter(entry => entry.kind === "SENT")) {
-    const recipientSide =
-      notice.side === "affirmative" ? "negative" : "affirmative";
+    const recipientSide = opponentOf(notice.side);
     const receipts = messageAudit.filter(
       candidate =>
         candidate.kind === "RECEIVED" &&
@@ -217,12 +395,14 @@ function reconcileDebateFixture(
       key.startsWith(`${priorRound}:`),
     );
     const requiredReceipts = 2 * (priorObligation?.[1] ?? 0);
-    const settledReceipts = messageAudit.filter(
-      entry =>
+    const settledReceipts = messageAudit.filter(entry => {
+      const envelope = parseFixtureEnvelope(entry.envelope);
+      return (
         entry.kind === "RECEIVED" &&
-        entry.envelope.includes(`ROUND ${priorRound}\n`) &&
-        entry.at < authorization.at,
-    ).length;
+        envelope?.round === priorRound &&
+        entry.at < authorization.at
+      );
+    }).length;
     if (settledReceipts !== requiredReceipts) {
       failures.push(
         `round ${authorization.round} opened before round ${priorRound} barrier`,
@@ -236,13 +416,15 @@ function reconcileDebateFixture(
       entry.side === "negative" &&
       entry.round === 5,
   );
-  const affirmativeClosingReceipt = messageAudit.find(
-    entry =>
+  const affirmativeClosingReceipt = messageAudit.find(entry => {
+    const envelope = parseFixtureEnvelope(entry.envelope);
+    return (
       entry.kind === "RECEIVED" &&
       entry.side === "negative" &&
-      entry.envelope.includes("ROUND 5\n") &&
-      entry.envelope.includes("TYPE CLOSING\n"),
-  );
+      envelope?.round === 5 &&
+      envelope.type === "CLOSING"
+    );
+  });
   if (
     !negativeClosingOpen ||
     !affirmativeClosingReceipt ||
@@ -1476,6 +1658,69 @@ Read and follow \`skill://model-debate\` for this request. This adapter instruct
     expect(reconcileDebateFixture(reordered.logs, reordered.audit)).toContain(
       "affirmative: counterpart order or bytes mismatch",
     );
+
+    const wrongSentPeer = structuredClone(valid);
+    const sentByAffirmative = wrongSentPeer.logs.affirmative.find(
+      entry => entry.direction === "sent",
+    );
+    expect(sentByAffirmative).toBeDefined();
+    sentByAffirmative!.peer_id = "WrongAgent";
+    expect(
+      reconcileDebateFixture(wrongSentPeer.logs, wrongSentPeer.audit),
+    ).toContain("affirmative: sent peer mismatch");
+
+    const wrongRecipient = structuredClone(valid);
+    const addressedEnvelope = wrongRecipient.logs.affirmative.find(
+      entry => entry.direction === "sent",
+    )!.envelope;
+    const misaddressedEnvelope = addressedEnvelope.replace(
+      "TO NegativeAgent",
+      "TO WrongAgent",
+    );
+    for (const entries of Object.values(wrongRecipient.logs)) {
+      for (const entry of entries) {
+        if (entry.envelope === addressedEnvelope) {
+          entry.envelope = misaddressedEnvelope;
+        }
+      }
+    }
+    for (const entry of wrongRecipient.audit) {
+      if (entry.kind !== "ROUND_OPEN" && entry.envelope === addressedEnvelope) {
+        entry.envelope = misaddressedEnvelope;
+      }
+    }
+    expect(
+      reconcileDebateFixture(wrongRecipient.logs, wrongRecipient.audit),
+    ).toContain("affirmative: invalid recipient");
+
+    const invalidAnswerCorrelation = structuredClone(valid);
+    const answerEnvelope = invalidAnswerCorrelation.logs.affirmative.find(
+      entry =>
+        entry.direction === "sent" &&
+        entry.envelope.includes("TYPE ANSWER\n"),
+    )!.envelope;
+    const uncorrelatedEnvelope = answerEnvelope.replace(
+      /^IN_REPLY_TO .+$/m,
+      "IN_REPLY_TO fixture::NegativeAgent::r2::question::s999",
+    );
+    for (const entries of Object.values(invalidAnswerCorrelation.logs)) {
+      for (const entry of entries) {
+        if (entry.envelope === answerEnvelope) {
+          entry.envelope = uncorrelatedEnvelope;
+        }
+      }
+    }
+    for (const entry of invalidAnswerCorrelation.audit) {
+      if (entry.kind !== "ROUND_OPEN" && entry.envelope === answerEnvelope) {
+        entry.envelope = uncorrelatedEnvelope;
+      }
+    }
+    expect(
+      reconcileDebateFixture(
+        invalidAnswerCorrelation.logs,
+        invalidAnswerCorrelation.audit,
+      ),
+    ).toContain("affirmative: invalid answer correlation");
 
     const byteMismatch = structuredClone(valid);
     const received = byteMismatch.logs.negative.find(

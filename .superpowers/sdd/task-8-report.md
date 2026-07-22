@@ -132,3 +132,43 @@ Ran 71 tests across 2 files.
 ```
 
 The deterministic test-only matrix exercises a complete valid debate and rejects premature traffic, a prematurely opened next-round barrier, empty logs, a missing counterpart, a duplicate audit, reordered counterparts, and a byte mismatch. No product runtime, parser, command, or model configuration changed.
+
+### Reconciliation-fixture semantic correction
+
+The prior test-only “valid” fixture did not satisfy the declarative protocol it modeled: all questions reused one thread and every answer used `IN_REPLY_TO none`. The reconciler also compared counterpart bytes without validating a sender's `peer_id`, exact envelope structure, recipient, deterministic logical ID, or answer-to-question correlation.
+
+RED, after adding isolated invalid cases for a wrong sender-side peer runtime ID, wrong envelope recipient, and an answer whose otherwise byte-identical copies all cite a nonexistent question:
+
+```text
+bun test tests/workflow-contract.test.ts --test-name-pattern 'debate reconciliation matrix'
+0 pass
+1 fail
+14 expect() calls
+Ran 1 test across 1 file.
+```
+
+The first new assertion received no failures for `peer_id: "WrongAgent"`, proving that the reconciler accepted the invalid sender-side peer binding.
+
+The complete fixture now gives every question a unique thread and deterministic logical `MSG`; each answer shares the received question's thread and echoes that exact question `MSG` in `IN_REPLY_TO`. The test-only reconciler parses all eight envelope lines and validates room, round/type obligation, thread, deterministic unique logical ID, logical correlation, exact recipient, both directions' peer runtime IDs, counterpart order and bytes, audit pairing, duplicates, and round authorization.
+
+Focused GREEN:
+
+```text
+bun test tests/workflow-contract.test.ts --test-name-pattern 'debate reconciliation matrix'
+1 pass
+0 fail
+18 expect() calls
+Ran 1 test across 1 file.
+```
+
+Full workflow-contract GREEN:
+
+```text
+bun test tests/workflow-contract.test.ts
+61 pass
+0 fail
+541 expect() calls
+Ran 61 tests across 1 file.
+```
+
+This correction changes only the deterministic test fixture, its test-only reconciler and invalid-case matrix, plus this report. No product file or model configuration changed, and no Claude model was used.
