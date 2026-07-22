@@ -333,4 +333,150 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("Do not mutate repository state");
     expect(skill).toContain("Do not use custom runtime or subprocess orchestration");
   });
+  test("auto-validate dispatches strict registered read-only gate roles", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+    const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
+
+    expect(batchBlocks).toHaveLength(2);
+    expect(YAML.parse(batchBlocks[0]![1])).toEqual({
+      context: "gateDesignContext",
+      tasks: [
+        {
+          name: "GateDesign",
+          agent: "omp-fusion-gate-designer",
+          task: "request",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(YAML.parse(batchBlocks[1]![1])).toEqual({
+      context: "verifierEnvelope",
+      tasks: [
+        {
+          name: "GateVerdict",
+          agent: "omp-fusion-verifier",
+          task: "request",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).not.toContain("outputSchema");
+    expect(skill).toContain("declared output schema");
+    expect(skill).toContain("fresh read-only");
+    expect(skill).toContain("host is the sole writer");
+    expect(skill).toContain("No implementation child");
+    expect(skill).toContain("Gate designer and verifier cannot write");
+  });
+
+  test("auto-validate settles native tasks without respawning to poll", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("spawn acknowledgement is not a result");
+    expect(skill).toContain("settled success or failure inline");
+    expect(skill).toContain("`async-result`");
+    expect(skill).toContain("native wait/delivery");
+    expect(skill).toContain("Never issue a second `task` call to poll");
+  });
+
+  test("auto-validate freezes a normalized observable gate before edits", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    for (const field of ["`id`", "`requirement`", "`probe`", "`expected`", "`command`"]) {
+      expect(skill).toContain(field);
+    }
+    expect(skill).toContain("before any edit");
+    expect(skill).toContain("stated or implied by the user");
+    expect(skill).toContain("Remove every unrelated criterion");
+    expect(skill).toContain("concrete safe repository command or direct observation");
+    expect(skill).toContain("Freeze the normalized criteria");
+    expect(skill).toContain("never weaken, delete, replace, or reinterpret");
+  });
+
+  test("auto-validate baselines safely and short-circuits an already complete request", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("smallest safe probes before editing");
+    expect(skill).toContain("If every criterion passes at baseline");
+    expect(skill).toContain("already complete");
+    expect(skill).toContain("stop without editing");
+    for (const unsafe of ["destructive", "interactive", "credential-gated", "external-production"]) {
+      expect(skill).toContain(unsafe);
+    }
+    expect(skill).toContain("replace it with a safe local probe or mark it unavailable");
+    expect(skill).toContain("never execute an unavailable probe");
+  });
+
+  test("auto-validate exercises and verifies before the exact independent handoff", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+    const exercise = skill.indexOf("Exercise the changed path");
+    const narrow = skill.indexOf("Run the narrow verification commands");
+    const handoff = skill.indexOf("Create `verifierEnvelope`");
+
+    expect(exercise).toBeGreaterThan(-1);
+    expect(narrow).toBeGreaterThan(exercise);
+    expect(handoff).toBeGreaterThan(narrow);
+    expect(skill).toContain(
+      "{ request: <original request unchanged>, criteria: <frozen normalized criteria unchanged>, changed_files: <changed-file summary>, output: <verbatim exercise and verification output> }",
+    );
+    expect(skill).toContain("fresh read-only `omp-fusion-verifier`");
+    expect(skill).toContain("Every output byte is retained verbatim");
+  });
+
+  test("auto-validate enforces strict pass, restricted feedback, and exactly three attempts", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("Pass only when `passed` is `true` and every criterion result has `passed: true`");
+    expect(skill).toContain("only `blockers` and observations for criteria whose `passed` value is `false`");
+    expect(skill).toContain("Do not feed successful observations");
+    expect(skill).toContain("maximum of three implementation attempts total");
+    expect(skill).toContain("Attempts are numbered 1, 2, and 3");
+    expect(skill).toContain("After the third failed verdict");
+    expect(skill).toContain("INCOMPLETE");
+    expect(skill).toContain("No fourth attempt");
+    expect(skill).toContain("For every failed verdict before attempt 3, begin the next numbered attempt");
+    expect(skill).toContain("An `INCOMPLETE` result is forbidden before the third failed verdict");
+    expect(skill).toContain("criteria remain unchanged");
+  });
+
+  test("auto-validate prohibits executable model gates and non-native orchestration", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+    const entries = await readdir(path.join(root, "skills/gate-build-verify"));
+
+    expect(entries).toEqual(["SKILL.md"]);
+    expect(skill).toContain("Never execute model-generated scripts");
+    expect(skill).toContain("Never let the gate designer or verifier write");
+    expect(skill).toContain("Never weaken criteria to obtain green");
+    expect(skill).toContain("native declarative orchestration only");
+    expect(skill).toContain("No scripts, extensions, subprocess orchestration, or generated executable gates");
+  });
+
+  test("gate-build-verify metadata covers every supported trigger", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+    const metadata = frontmatter(skill);
+
+    expect(metadata.name).toBe("gate-build-verify");
+    for (const trigger of [
+      "/auto-validate",
+      "gate-first implementation",
+      "validator-first build",
+      "predeclared acceptance criteria",
+      "independent verification",
+      "bounded correction loop",
+    ]) {
+      expect(metadata.description).toContain(trigger);
+    }
+  });
+
+  test("auto-validate command is an exact thin skill adapter", async () => {
+    const command = await text("commands/auto-validate.md");
+
+    expect(command).toBe(`---
+description: Build against a predeclared gate and verify independently
+---
+
+Read and follow \`skill://gate-build-verify\` for this implementation request:
+
+{{ARGUMENTS}}
+`);
+  });
 });

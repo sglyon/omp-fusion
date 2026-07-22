@@ -1,0 +1,108 @@
+---
+name: gate-build-verify
+description: This skill should be used when the user invokes "/auto-validate", requests gate-first implementation or a validator-first build, asks for predeclared acceptance criteria or independent verification, or wants a bounded correction loop.
+---
+
+# Gate Build Verify
+
+Build only against an acceptance gate declared before editing, keep the active host as the sole writer, and accept completion only after a fresh independent verdict. The gate is immutable and the correction loop has a hard three-attempt limit.
+
+## Input and roles
+
+Treat the text following `/auto-validate` as `request` and preserve it unchanged. If it is empty or whitespace-only, stop and return exactly:
+
+`/auto-validate <implementation request>`
+
+Do not launch an agent for an empty request.
+
+Use only the registered `omp-fusion-gate-designer` and `omp-fusion-verifier` roles. Both are fresh read-only tasks. Use each registered agent's declared output schema as the single schema source; never supply or duplicate a per-item schema. Gate designer and verifier cannot write. Never let the gate designer or verifier write, implement, run commands, or delegate. The active host is the sole writer. No implementation child may be spawned or used.
+
+Use native declarative orchestration only. No scripts, extensions, subprocess orchestration, or generated executable gates.
+
+## 1. Design the gate before any edit
+
+Build `gateDesignContext` from relevant read-only repository facts and contracts. Make one native OMP `task` call for one fresh read-only gate designer:
+
+```yaml
+context: gateDesignContext
+tasks:
+  - name: GateDesign
+    agent: omp-fusion-gate-designer
+    task: request
+    schemaMode: "strict"
+```
+
+Do not edit before the task has settled successfully. A task may return a settled success or failure inline, or it may return a spawn acknowledgement. A spawn acknowledgement is not a result. Retain its job ID and settle through native wait/delivery until its `async-result` arrives. Never issue a second `task` call to poll, retry, or check settlement for the same gate-design task.
+
+A failed or schema-invalid gate-design result halts the workflow without editing. A successful result must identify each proposed criterion with `id`, `requirement`, `probe`, `expected`, and candidate `command`. The registered schema permits `command` to be absent; before editing, normalization must fill it with a concrete safe repository command or classify the criterion as a direct observation or unavailable probe.
+
+## 2. Normalize and freeze the gate
+
+The host normalizes scope; it does not redesign acceptance:
+
+1. Retain only criteria stated or implied by the user. Remove every unrelated criterion.
+2. Preserve each retained `id`, `requirement`, `probe`, and `expected` without making the expected result easier.
+3. Map every retained criterion to a concrete safe repository command or direct observation. Record an unavailable probe explicitly when neither is safe.
+4. Reject duplicate IDs and criteria that cannot be connected to the request.
+5. Freeze the normalized criteria before any edit.
+
+The frozen criteria are the acceptance contract for the entire run. On every later attempt and verifier handoff, criteria remain unchanged; the host must never weaken, delete, replace, or reinterpret a retained criterion to obtain green.
+
+## 3. Run a safe baseline
+
+Run the smallest safe probes before editing and capture their output verbatim. Prefer the narrow existing command that directly observes a criterion. For direct observations, record the exact observed artifact and result.
+
+A destructive, interactive, credential-gated, or external-production candidate command is unsafe: replace it with a safe local probe or mark it unavailable and never execute an unavailable probe. Do not execute model-generated scripts, command bodies, or executable gates. Candidate commands are suggestions to inspect; the host independently selects only known repository commands and direct observations.
+
+If every criterion passes at baseline, report that the request is already complete, include the baseline evidence, and stop without editing, spawning a verifier, or entering an implementation attempt.
+
+## 4. Build as the sole writer
+
+When any baseline criterion fails or is unavailable, begin attempt 1. The active host implements the minimal repository change and is the only process permitted to mutate files. Do not spawn an implementation child. Do not grant either read-only role write-capable tools.
+
+An inability to make a safe change still consumes the current implementation attempt. Record that blocker, preserve the fixture and criteria, and continue to exercise, verify, and obtain the independent verdict. Do not bypass a verdict because the request appears impossible.
+
+## 5. Exercise and capture evidence
+
+For each attempt, perform these actions in order:
+
+1. Exercise the changed path directly with the smallest safe local scenario that demonstrates the requested behavior.
+2. Run the narrow verification commands mapped to the frozen criteria.
+3. Capture the complete command, exit status, stdout, and stderr. Every output byte is retained verbatim; do not summarize, clean up, or rewrite it before verification.
+4. Produce a changed-file summary from files the host actually changed during this run. Do not include unrelated pre-existing work.
+
+Exercise the changed path before requesting a verdict. Run the narrow verification commands after the exercise and before creating the verifier handoff.
+
+## 6. Obtain a fresh independent verdict
+
+Create `verifierEnvelope` exactly as `{ request: <original request unchanged>, criteria: <frozen normalized criteria unchanged>, changed_files: <changed-file summary>, output: <verbatim exercise and verification output> }`. Include no host verdict, hidden success claim, rewritten evidence, or feedback from successful criteria.
+
+Then make one native OMP `task` call for one fresh read-only `omp-fusion-verifier` for that attempt:
+
+```yaml
+context: verifierEnvelope
+tasks:
+  - name: GateVerdict
+    agent: omp-fusion-verifier
+    task: request
+    schemaMode: "strict"
+```
+
+Use the verifier's declared output schema as the single schema source. Accept a settled success or failure inline. A verifier spawn acknowledgement is not a result: retain its job ID and settle it through native wait/delivery until the matching `async-result` arrives. Never issue a second `task` call to poll, retry, or check settlement for that verdict. A failed or schema-invalid verifier task is a failed verdict with the tool-reported failure as its blocker.
+
+## 7. Decide or correct
+
+Pass only when `passed` is `true` and every criterion result has `passed: true`. The verifier must return exactly one result for every frozen criterion ID, with no missing, duplicate, or unknown IDs. Any mismatch, blocker, false criterion, failed task, or schema-invalid result is failure even if `passed` is `true`.
+
+After a failed verdict, feed into the next host attempt only `blockers` and observations for criteria whose `passed` value is `false`. Do not feed successful observations, general verifier prose, new criteria, or host-authored diagnosis into correction. The original request and frozen criteria remain unchanged. The host may use repository evidence to implement the minimal correction, but verifier feedback is limited to those failed fields.
+
+There is a maximum of three implementation attempts total. Attempts are numbered 1, 2, and 3; each includes one host build attempt, exercise, narrow verification, and one fresh verdict. A passing verdict stops immediately. For every failed verdict before attempt 3, begin the next numbered attempt even when no safe correction exists, the evidence is unchanged, or the verifier returned an internally inconsistent pass. An `INCOMPLETE` result is forbidden before the third failed verdict. After the third failed verdict, halt and render an explicit `INCOMPLETE` verdict with the unchanged criteria, latest verifier blockers, failed criterion observations, and latest verbatim evidence. No fourth attempt, verifier call, retry, fallback, or relabeling as complete is permitted.
+
+## Safety invariants
+
+- Never execute model-generated scripts, extensions, command bodies, or gates.
+- Never let the gate designer or verifier write.
+- Never weaken criteria to obtain green.
+- Never execute destructive, interactive, credential-gated, or external-production commands.
+- Never create a custom runner or use subprocess orchestration for this workflow.
+- Never treat an acknowledgement, partial response, or host opinion as a structured task result.
