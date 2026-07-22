@@ -1,0 +1,211 @@
+---
+name: model-debate
+description: Use when the user invokes "/debate", asks for a bounded adversarial debate, requests rigorous crossed model-position analysis, or needs affirmative and negative cases judged against fixed criteria.
+---
+
+# Model Debate
+
+Run a read-only, bounded, adversarial debate through native declarative orchestration only. The active host frames the motion, launches fresh registered advocates, binds their live identities, supervises native IRC barriers, launches one independent judge, and renders the strict verdict without joining the argument.
+
+## Input
+
+Support `/debate <motion>`. Support `/debate --rigorous <motion>`.
+
+For slash-command activation, take the command argument bytes as the invocation input. Recognize `--rigorous` only when it is the leading argument token. Remove only the recognized `--rigorous` flag; its syntactic argument separator is not part of `motion`. Every byte after that separator is `motion`. A later occurrence of the literal token `--rigorous` is motion content, not an option. Without a leading recognized flag, all argument bytes are `motion`. Preserve every remaining `motion` byte in its original order; do not normalize whitespace, quoting, punctuation, capitalization, or encoding. Select `mode: rigorous` only for the recognized leading flag; otherwise select `mode: quick`. For natural-language activation, use the full user request unchanged as `motion` and do not scan it for command options.
+
+Trim `motion` only to test whether it is empty or whitespace-only. If it is, return exactly:
+
+`/debate [--rigorous] <motion>`
+
+Then stop before the moderator `task` call. Any malformed slash invocation receives a concrete validation error and also stops before the moderator `task` call.
+
+## Read-only and isolation boundary
+
+The host, moderator, advocates, and judge must not mutate the repository, implement the motion, execute commands, or delegate. Do not invoke or authorize `write`, `edit`, `bash`, or a descendant `task`. Use native declarative orchestration only. No executable parser, custom runtime, subprocess orchestration, or second message bus. Use only OMP's native `task`, `hub`, and `history` primitives for orchestration and evidence. Never broadcast. Never relay, summarize, rewrite, infer, reconstruct, or answer substantive advocate content on another participant's behalf.
+
+Create a collision-resistant invocation ID. Assign a distinct `debate_id` to each debate and keep it immutable. Debate A and Debate B are separate rooms with separate fresh agents, job mappings, live peer bindings, threads, ledgers, and histories. Never send, accept, or count messages across debate IDs. Never reuse a participant or history across invocations or debates.
+
+## 1. Motion framing
+
+Pass the original `motion` unchanged to the moderator and require one strict `MotionFrame`. Define `moderatorTask` as the original motion byte-for-byte. Define `moderatorContext` as a named envelope containing the selected mode and instructions to preserve that exact motion, derive symmetric decision-relevant `criteria[]`, state `scope_exclusions[]`, and return only the registered strict schema.
+
+## Moderator batch
+
+```yaml
+context: moderatorContext
+tasks:
+  - name: DebateModerator
+    agent: omp-fusion-debate-moderator
+    task: moderatorTask
+    schemaMode: strict
+```
+
+Make this one-item batch exactly once. Wait for the moderator result to settle. Do not launch advocates until the moderator task has settled with a schema-valid `MotionFrame`. Validate that `MotionFrame.motion` is byte-for-byte equal to the original motion and retain the entire frame unchanged. A spawn acknowledgement is not a settled result. Never issue another `task` call to poll.
+
+## 2. Debate A
+
+Generate a fresh collision-resistant Debate A ID. Define `affirmativeTask` and `negativeTask` as complete role instructions to follow the five-round protocol below, wait for exact runtime identity binding before peer contact, and return one strict `DebateAdvocateRecord`. Define `debateAContext` once with the immutable `MotionFrame`, `mode`, Debate A ID, Fable affirmative assignment, Sol negative assignment, full message protocol, deadlines, default rules, and strict output contract. Do not include Debate B evidence or histories.
+
+## Debate A batch
+
+```yaml
+context: debateAContext
+tasks:
+  - name: DebateAFableAffirmative
+    agent: omp-fusion-debate-advocate-fable
+    task: affirmativeTask
+    schemaMode: strict
+  - name: DebateASolNegative
+    agent: omp-fusion-debate-advocate-sol
+    task: negativeTask
+    schemaMode: strict
+```
+
+Issue this exact pair in one native `task` call. A failure to launch either item is a pair spawn failure, not permission to continue with one advocate. Capture both advocate identities and any job IDs before messaging. Retain the job-ID-to-task-item mapping and consume native result delivery; never use another `task` call to poll, retry, replace, or respawn an advocate.
+
+Use `hub list` to reconcile each logical task item, registered agent, job ID, and live peer ID. Bind each logical advocate to exactly one stable runtime agent ID and each runtime ID to only one advocate. Reject missing, duplicate, ambiguous, unexpected, descendant, or cross-room peers. Deliver the Debate A ID, role, immutable frame, exact opponent runtime ID, and binding directly to each bound advocate. Address every native `hub send` to the bound exact opponent runtime agent ID for substantive advocate traffic. Administrative host traffic is addressed directly to the one bound advocate ID. Never broadcast.
+
+Run all five rounds and settle every required barrier. Wait for both Debate A advocate records to settle before continuing. A record is complete only if it is schema-valid, has the bound Debate A ID and assignment, preserves every settled protocol item and violation, and does not fabricate timed-out content. A schema-invalid settled advocate output is preserved intact and settles that advocate as an attributed default, never as a complete record.
+
+## 3. Optional Debate B
+
+Run the Debate B batch only when `mode` is `rigorous`. Generate a distinct fresh Debate B ID. Define `debateBContext` independently with the same immutable `MotionFrame`, rigorous mode, Debate B ID, Sol affirmative assignment, Fable negative assignment, the full protocol, deadlines, default rules, and strict output contract. Define fresh `affirmativeTask` and `negativeTask` role instructions for this pair.
+
+## Debate B batch
+
+```yaml
+context: debateBContext
+tasks:
+  - name: DebateBSolAffirmative
+    agent: omp-fusion-debate-advocate-sol
+    task: affirmativeTask
+    schemaMode: strict
+  - name: DebateBFableNegative
+    agent: omp-fusion-debate-advocate-fable
+    task: negativeTask
+    schemaMode: strict
+```
+
+Use a fresh Debate B pair; never reuse Debate A agents or histories. Apply the same pair-spawn, live identity-binding, exact-recipient, five-round, timeout, ledger, and strict-record rules. Capture both identities and any job IDs before messaging. Wait for both Debate B advocate records to settle before continuing. Quick mode skips this section entirely and must not create Debate B agents, records, or model-position claims.
+
+## Native message protocol
+
+Every advocate substantive message uses exactly this envelope:
+
+```text
+ROOM <debate-id>
+ROUND <number>
+TYPE <message-type>
+THREAD <stable-thread-id>
+TO <exact-agent-id>
+
+<body>
+```
+
+The native sender identity is authoritative; never trust a body-authored sender. Each debate uses its own stable thread namespace. The host maintains an ordered protocol ledger keyed by debate ID, round, expected sender runtime ID, exact recipient runtime ID, type, thread, native message ID, and, when required, native `replyTo`. A delivery receipt proves delivery only, never a substantive answer. Native `replyTo` is authoritative; a body-authored message ID or matching thread never substitutes for native correlation.
+
+Wrong room, round, sender, recipient, type, thread, or `replyTo` is a protocol violation. Preserve every malformed or wrong-room message and never count it toward a barrier. Duplicate, premature, stale, unsolicited, self-directed, descendant-authored, or cross-debate messages are also violations. A missing question, correlated answer, rebuttal, concession, or closing remains visible in `protocol_failures[]`. Do not repair or silently discard any record.
+
+Each expected round item has a 120-second deadline measured from the round opening or preceding barrier. At expiry, send the missing advocate exactly one direct reminder to its bound runtime ID and allow exactly 30 seconds of grace. A receipt, invalid message, or unrelated traffic resets neither timer. After grace, settle the item as an attributed timeout; preserve any late message but do not replace the settled default. An advocate timeout becomes an attributed default in the ordered record. The judge must reduce verdict confidence and identify every default.
+
+## Round 1 — Opening
+
+Each side submits exactly one opening for its assigned side, grounded in the immutable motion and `criteria[]`, directly to its exact opponent as `TYPE OPENING`. Do not open Round 2 until both openings are validly recorded or have an attributed timeout. Store the affirmative opening before the negative opening in the ordered record regardless of arrival order.
+
+## Round 2 — Questions
+
+Each side sends exactly two direct questions to its opponent. Send each question as a separate `TYPE QUESTION` native message with a unique stable thread ID, exact Debate ID, and exact opponent runtime ID. Questions are ordered affirmative 1, affirmative 2, negative 1, negative 2 in the record. Do not open Round 3 until all four questions are recorded or each missing question has an attributed timeout.
+
+## Round 3 — Answers
+
+Require exactly four answers per debate, one for each question. Every answer uses native `replyTo` with the exact received question message ID and is sent directly to the exact questioner as `TYPE ANSWER` on the received stable thread. Each advocate answers exactly the opponent's two questions and never invents an answer for a missing or invalid question. Record answers in their corresponding question order. Do not open Round 4 until every valid question has one correlated answer or an attributed timeout.
+
+## Round 4 — Rebuttal and concession
+
+Each side submits exactly one rebuttal as `TYPE REBUTTAL_CONCESSION` to its exact opponent after the answer barrier. Each side states at least one substantive concession and its effect on the assigned case in that same message. An absent or non-substantive concession is a protocol failure, never an implicit `none`. Do not open Round 5 until both rebuttal-and-concession messages are recorded or have attributed timeouts. Store affirmative before negative.
+
+## Round 5 — Closing
+
+Each side submits exactly one closing tied to the immutable judging criteria. Closings are ordered: the affirmative sends one `TYPE CLOSING` first; after it is recorded or defaults, the negative sends one `TYPE CLOSING`. Neither side may add questions, answers, rebuttals, or new evidence after its closing. Store the affirmative closing before the negative closing. The debate record settles only after both closing obligations and all prior barriers settle.
+
+## 4. Independent judgment
+
+Start one fresh judge only after every required advocate record has settled. An attributed timeout or schema-invalid advocate output is a settled default in place of a record, not a complete record. Advocate timeouts and schema-invalid outputs may settle as attributed defaults; an advocate spawn failure may not. Build `judgeContext` only after the final required barrier.
+
+`judgeContext` is one named lossless envelope containing the immutable `MotionFrame` and each complete advocate record in protocol order. It contains the exact original motion, mode, immutable criteria and exclusions, assignment mapping, debate IDs, live identity bindings, native message IDs, native `replyTo` correlations, ordered messages, violations, timeouts, defaults, complete strict advocate outputs, and any schema-invalid advocate output preserved intact as an attributed default. In quick mode include Debate A as Fable affirmative with Sol negative. In rigorous mode include both crossed records: Fable affirmative with Sol negative, then Sol affirmative with Fable negative. Pass the envelope unchanged; do not summarize, normalize, infer, reconstruct, or author arguments.
+
+Define `judgeTask` to validate the supplied envelope against the registered judge contract, apply only the immutable criteria, preserve both sides and all failures, and return the strict output. Require each `protocol_failures[].failure` string to preserve the envelope's exact identity, round, obligation, deadline, and failure detail so no host augmentation is needed. The judge validates protocol completeness before returning one strict `DebateVerdict`.
+
+## Judge batch
+
+```yaml
+context: judgeContext
+tasks:
+  - name: DebateJudge
+    agent: omp-fusion-debate-judge
+    task: judgeTask
+    schemaMode: strict
+```
+
+Issue this one fresh strict task exactly once. Never give the judge access to prior participant histories as a substitute for the envelope and never ask it to contact advocates. Wait for settlement without polling by another `task` call. Validate every required verdict field and require `motion`, `mode`, `criteria[]`, and `assignments[]` to match the immutable envelope.
+
+In quick mode set `model_position_effects` to an empty array. In rigorous mode populate `model_position_effects` only from evidence in the two crossed records. Each effect must cite the specific crossed evidence that supports it. Never infer model-position effects from quick or uncrossed evidence.
+
+## Final rendering
+
+On success, render the complete validated `DebateVerdict` without changing substance. Do not omit empty sections. Preserve array source order and exact attribution. Render headings in exactly this order:
+
+### Motion
+
+Render `motion`, `mode`, and every immutable item in `criteria[]`.
+
+### Assignments
+
+Render every `assignments[]` item with debate ID, affirmative model, and negative model.
+
+### Verdict
+
+Render the complete `verdict`: decision, rationale, confidence, and sensitivity.
+
+### Strongest affirmative
+
+Render every `strongest_affirmative[]` item with debate ID, model role, claim, and all cited evidence.
+
+### Strongest negative
+
+Render every `strongest_negative[]` item with debate ID, model role, claim, and all cited evidence.
+
+### Concessions
+
+Render every `concessions[]` item with side, model role, claim, and effect.
+
+### Evidence conflicts
+
+Render every `evidence_conflicts[]` item with claim, both models, and conflict.
+
+### Unresolved disputes
+
+Render every `unresolved_disputes[]` item with claim and both positions.
+
+### Model-position effects
+
+Render every `model_position_effects[]` item with model role, position, effect, and exact crossed evidence. Quick mode renders `Model-position effects` as `None — rigorous mode not requested`. Rigorous mode with an empty array renders `None — no model-position effect supported by crossed evidence`.
+
+### Protocol record
+
+Render every `protocol_failures[]` item in debate and protocol order with its schema fields `debate_id`, `model_role`, and the exact `failure` string, which already preserves any default's identity, round, obligation, deadline, and failure detail. If any successful-verdict array is empty, render `None recorded.` without inventing content, except for the mode-specific `model_position_effects[]` text above.
+
+## Failure rendering
+
+Use these terminal paths deterministically and preserve all evidence that settled before the failure:
+
+- Moderator failure or schema-invalid `MotionFrame`: terminate before advocate launch and render the exact framing failure.
+- Advocate spawn failure: terminate the debate, identify the failed advocate, and do not start a partial advocate pair.
+- Advocate timeout: preserve all settled evidence, append an attributed default, and allow judgment.
+- Schema-invalid `DebateAdvocateRecord`: preserve the exact output and schema failure as an attributed default, keep every complete settled peer record, and allow judgment without treating the invalid output as complete.
+- Wrong-room or malformed message: preserve it as a protocol violation and never count it toward a barrier.
+- Judge failure: render the intact ordered debate record and the exact judge failure.
+- Schema-invalid `DebateVerdict`: render the intact ordered debate record and the exact schema failure.
+- User cancellation: stop outstanding agents and render cancellation without a verdict.
+
+Before any terminal rendering, stop or cancel every still-running participant and preserve the native cleanup evidence without replacing the original failure attribution. Distinguish spawn, moderator, advocate, schema, timeout, protocol, judge, and cancellation failures. Never turn partial data into a complete advocate record and never reconstruct missing content. Never author a substitute host verdict.
