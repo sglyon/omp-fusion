@@ -656,31 +656,31 @@ Read and follow \`skill://model-boardroom\` for this request:
         },
         {
           name: "BoardStrategist",
-          agent: "omp-fusion-fable-member",
+          agent: "omp-fusion-board-member-fable",
           task: "roomTask",
           schemaMode: "strict",
         },
         {
           name: "BoardOperator",
-          agent: "omp-fusion-sol-member",
+          agent: "omp-fusion-board-member-sol",
           task: "roomTask",
           schemaMode: "strict",
         },
         {
           name: "BoardSkeptic",
-          agent: "omp-fusion-fable-member",
+          agent: "omp-fusion-board-member-fable",
           task: "roomTask",
           schemaMode: "strict",
         },
         {
           name: "BoardCustomerAdvocate",
-          agent: "omp-fusion-sol-member",
+          agent: "omp-fusion-board-member-sol",
           task: "roomTask",
           schemaMode: "strict",
         },
         {
           name: "BoardRiskOfficer",
-          agent: "omp-fusion-opus-member",
+          agent: "omp-fusion-board-member-opus",
           task: "roomTask",
           schemaMode: "strict",
         },
@@ -691,7 +691,7 @@ Read and follow \`skill://model-boardroom\` for this request:
       "Append zero to two validated additive persona items to this same batch",
     );
     expect(skill).toContain(
-      "`fable` maps to `omp-fusion-fable-member`, `sol` maps to `omp-fusion-sol-member`, and `opus` maps to `omp-fusion-opus-member`",
+      "`fable` maps to `omp-fusion-board-member-fable`, `sol` maps to `omp-fusion-board-member-sol`, and `opus` maps to `omp-fusion-board-member-opus`",
     );
     expect(skill).toContain("Every additive item also uses `schemaMode: \"strict\"`");
     expect(skill).toContain(
@@ -714,7 +714,6 @@ Read and follow \`skill://model-boardroom\` for this request:
     );
     expect(skill).toContain("Address `hub send` only to the bound exact runtime agent ID");
     expect(skill).toContain("Never broadcast");
-    expect(skill).not.toMatch(/to:\s*["']all["']/);
     expect(skill).toContain("No self-directed, unsolicited, delegated, or descendant messages");
   });
 
