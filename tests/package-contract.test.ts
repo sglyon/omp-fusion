@@ -853,11 +853,9 @@ describe("package manifest", () => {
         path.join(root, "commands", `${commandName}.md`),
       ).text();
 
-      expect(command, commandName).toContain(
+      const body = /^---\n[\s\S]*?\n---\n\n([\s\S]*)$/.exec(command)?.[1];
+      expect(body, commandName).toBe(
         `Read and follow \`skill://${skillName}\` for this request. ${boundary}\n{{ARGUMENTS}}`,
-      );
-      expect(command.trimEnd().endsWith("{{ARGUMENTS}}"), commandName).toBe(
-        true,
       );
     }
   });
