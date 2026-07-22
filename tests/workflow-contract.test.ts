@@ -8,7 +8,7 @@ const text = (relative: string) => Bun.file(path.join(root, relative)).text();
 const canonicalNativeIdRule =
   "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
 const nativeIdMention =
-  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)/i;
+  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)(?![a-z0-9])/i;
 
 function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
   expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
@@ -30,6 +30,19 @@ describe("fusion workflows", () => {
     expect(() =>
       expectOnlyCanonicalNativeIdRule(canonicalNativeIdRule, "canonical rule"),
     ).not.toThrow();
+
+    for (const allowedClaim of [
+      "Native identity is runtime-scoped.",
+      "Native identifier normalization is deterministic.",
+      "Native replyToken metadata is optional.",
+    ]) {
+      expect(() =>
+        expectOnlyCanonicalNativeIdRule(
+          `${canonicalNativeIdRule} ${allowedClaim}`,
+          allowedClaim,
+        ),
+      ).not.toThrow();
+    }
 
     for (const extraClaim of [
       "Native replyTo is required but must not be authoritative.",

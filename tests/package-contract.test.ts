@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dir, "..");
 const canonicalNativeIdRule =
   "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
 const nativeIdMention =
-  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)/i;
+  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)(?![a-z0-9])/i;
 
 function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
   expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
@@ -680,7 +680,20 @@ function tools(frontmatter: Record<string, unknown>) {
 }
 
 describe("fusion agents", () => {
-  test("rejects plural native-ID claims beside the canonical rule", () => {
+  test("distinguishes exact native-ID tokens from unrelated prefixes", () => {
+    for (const allowedClaim of [
+      "Native identity is runtime-scoped.",
+      "Native identifier normalization is deterministic.",
+      "Native replyToken metadata is optional.",
+    ]) {
+      expect(() =>
+        expectOnlyCanonicalNativeIdRule(
+          `${canonicalNativeIdRule} ${allowedClaim}`,
+          allowedClaim,
+        ),
+      ).not.toThrow();
+    }
+
     expect(() =>
       expectOnlyCanonicalNativeIdRule(
         `${canonicalNativeIdRule} Native IDs are required but must not be authoritative.`,

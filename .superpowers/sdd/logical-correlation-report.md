@@ -114,6 +114,28 @@ Ran 64 tests across 2 files.
 
 Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
 
+Token-boundary RED, after allowing unrelated `Native identity`, `Native identifier`, and `Native replyToken` prefixes:
+
+```text
+62 pass
+2 fail
+698 expect() calls
+Ran 64 tests across 2 files.
+```
+
+Both failures were the expected false positives caused by exact-token alternatives matching prefixes without a trailing boundary.
+
+Token-boundary GREEN, after requiring a terminal non-alphanumeric boundary while preserving singular and plural native-ID detection:
+
+```text
+64 pass
+0 fail
+722 expect() calls
+Ran 64 tests across 2 files.
+```
+
+Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
+
 
 
 ## Scope and review
