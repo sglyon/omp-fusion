@@ -576,4 +576,311 @@ Read and follow \`skill://gate-build-verify\` for this implementation request:
 {{ARGUMENTS}}
 `);
   });
+  test("boardroom command is an exact thin skill adapter", async () => {
+    const command = await text("commands/boardroom.md");
+
+    expect(command).toBe(`---
+description: Convene a bounded multi-model decision boardroom
+---
+
+Read and follow \`skill://model-boardroom\` for this request:
+
+{{ARGUMENTS}}
+`);
+  });
+
+  test("boardroom extracts invocation input deterministically and preserves topic bytes", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain("Support `/boardroom <topic>`");
+    expect(skill).toContain(
+      "Support `/boardroom --personas <project-relative-path> <topic>`",
+    );
+    expect(skill).toContain(
+      "For natural-language activation, use the full user request unchanged as `topic`",
+    );
+    expect(skill).toContain(
+      "Remove only the recognized `--personas` option and its path value",
+    );
+    expect(skill).toContain("Preserve every remaining `topic` byte in its original order");
+    expect(skill).toContain(
+      "Trim `topic` only to test whether it is empty or whitespace-only",
+    );
+    expect(skill).toContain("/boardroom [--personas <path>] <topic>");
+    expect(skill).toContain("stop before the `task` call");
+  });
+
+  test("boardroom applies persona precedence and rejects unsafe configuration before spawn", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+    const explicit = skill.indexOf("1. Explicit `--personas <project-relative-path>`");
+    const conventional = skill.indexOf("2. `.omp/omp-fusion-personas.yml`");
+    const builtIns = skill.indexOf("3. Built-in roster only");
+
+    expect(explicit).toBeGreaterThan(-1);
+    expect(conventional).toBeGreaterThan(explicit);
+    expect(builtIns).toBeGreaterThan(conventional);
+    expect(skill).toContain("Resolve persona paths from the project root");
+    expect(skill).toContain("Reject absolute paths");
+    expect(skill).toContain("Reject any path containing a `..` traversal segment");
+    expect(skill).toContain("remain within the project root");
+    expect(skill).toContain("Reject files larger than 64 KiB before parsing");
+    expect(skill).toContain("one YAML document");
+    expect(skill).toContain("one or two entries");
+    expect(skill).toContain("`^[a-z][a-z0-9-]{0,31}$`");
+    expect(skill).toContain("case-normalized `id` and `name`");
+    expect(skill).toContain("do not collide with any built-in seat");
+    expect(skill).toContain("`model_role` is exactly `fable`, `sol`, or `opus`");
+    expect(skill).toContain("`name` is 1–80 characters");
+    expect(skill).toContain("`mandate` is 1–800 characters");
+    expect(skill).toContain(
+      "`lenses` contains zero to eight unique strings of 1–80 characters",
+    );
+    expect(skill).toContain("Reject unknown top-level and persona keys");
+    expect(skill).toContain("stop before spawning any agent");
+    expect(skill).toContain("concrete validation error");
+  });
+
+  test("boardroom issues one exact strict room batch", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+    const roomBatch = skill.match(/## Room batch\n\n```yaml\n([\s\S]*?)\n```/);
+
+    expect(roomBatch).not.toBeNull();
+    expect(YAML.parse(roomBatch![1])).toEqual({
+      context: "sharedContext",
+      tasks: [
+        {
+          name: "BoardChair",
+          agent: "omp-fusion-board-chair",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "BoardStrategist",
+          agent: "omp-fusion-fable-member",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "BoardOperator",
+          agent: "omp-fusion-sol-member",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "BoardSkeptic",
+          agent: "omp-fusion-fable-member",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "BoardCustomerAdvocate",
+          agent: "omp-fusion-sol-member",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+        {
+          name: "BoardRiskOfficer",
+          agent: "omp-fusion-opus-member",
+          task: "roomTask",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).toContain("exactly one native OMP `task` call");
+    expect(skill).toContain(
+      "Append zero to two validated additive persona items to this same batch",
+    );
+    expect(skill).toContain(
+      "`fable` maps to `omp-fusion-fable-member`, `sol` maps to `omp-fusion-sol-member`, and `opus` maps to `omp-fusion-opus-member`",
+    );
+    expect(skill).toContain("Every additive item also uses `schemaMode: \"strict\"`");
+    expect(skill).toContain(
+      "Define each built-in immutable persona envelope exactly once in `sharedContext`",
+    );
+    expect(skill).toContain(
+      "Do not duplicate persona envelopes in member system prompts or task instructions",
+    );
+  });
+
+  test("boardroom binds collision-resistant room identities before messaging", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain("Capture every task item identity and job ID before messaging");
+    expect(skill).toContain("A spawn acknowledgement is not a settled result");
+    expect(skill).toContain("Never issue a second `task` call to poll");
+    expect(skill).toContain("Use `hub list` to verify the exact complete roster");
+    expect(skill).toContain(
+      "Bind every invocation-scoped runtime agent ID to exactly one persona ID",
+    );
+    expect(skill).toContain("Address `hub send` only to the bound exact runtime agent ID");
+    expect(skill).toContain("Never broadcast");
+    expect(skill).not.toMatch(/to:\s*["']all["']/);
+    expect(skill).toContain("No self-directed, unsolicited, delegated, or descendant messages");
+  });
+
+  test("boardroom uses the exact message envelope and native reply correlation", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain(`ROOM <invocation-id>
+ROUND <number>
+TYPE <message-type>
+THREAD <stable-thread-id>
+TO <exact-agent-id>
+
+<body>`);
+    expect(skill).toContain("native `replyTo` is authoritative");
+    expect(skill).toContain(
+      "A delivery receipt proves delivery only, never a substantive response",
+    );
+    expect(skill).toContain("Maintain a chair-owned response ledger");
+    expect(skill).toContain(
+      "Wrong room, round, sender, recipient, type, or thread is a protocol violation",
+    );
+    expect(skill).toContain(
+      "Preserve the violating message and do not count it toward any barrier",
+    );
+  });
+
+  test("boardroom enforces six ordered chair-advanced rounds and exact barriers", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+    const rounds = [
+      "## Round 1 — Readiness",
+      "## Round 2 — Opening",
+      "## Round 3 — Challenge",
+      "## Round 4 — Response",
+      "## Round 5 — Revision",
+      "## Round 6 — Minutes",
+    ];
+
+    let prior = -1;
+    for (const round of rounds) {
+      const current = skill.indexOf(round);
+      expect(current).toBeGreaterThan(prior);
+      prior = current;
+    }
+    expect(skill).toContain("Only the chair may advance a round");
+    expect(skill).toContain("Do not exceed these six rounds");
+    expect(skill).toContain(
+      "Do not open Round 2 until every seat is ready or readiness has terminated the room",
+    );
+    expect(skill).toContain(
+      "Do not open Round 3 until every active seat has one opening or an attributed timeout",
+    );
+    expect(skill).toContain("Assign exactly one targeted peer challenge per seat");
+    expect(skill).toContain("Each seat sends exactly one challenge to its assigned peer");
+    expect(skill).toContain(
+      "Do not open Round 4 until every active seat has sent its one challenge or has an attributed timeout",
+    );
+    expect(skill).toContain(
+      "Each challenged seat sends exactly one answer with native `replyTo`",
+    );
+    expect(skill).toContain(
+      "Do not open Round 5 until every challenge has one correlated answer or an attributed timeout",
+    );
+    expect(skill).toContain(
+      "Each seat sends exactly one final recommendation with changed views, a concession or explicit `none`, unresolved objections, confidence, and decision sensitivity",
+    );
+    expect(skill).toContain(
+      "Do not open Round 6 until every active seat has one revision or an attributed timeout",
+    );
+  });
+
+  test("boardroom applies one deadline and one direct grace reminder per missing seat", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain("Each round has a 120-second response deadline");
+    expect(skill).toContain(
+      "After 120 seconds, send each missing seat exactly one direct reminder",
+    );
+    expect(skill).toContain("Allow exactly 30 additional seconds of grace");
+    expect(skill).toContain(
+      "After grace, record an attributed non-response and continue only when the round barrier is settled",
+    );
+    expect(skill).toContain("Never treat a delivery receipt as barrier completion");
+  });
+
+  test("boardroom renders the complete decision record without erasing dissent", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+    const headings = [
+      "Decision",
+      "Options",
+      "Consensus",
+      "Dissent",
+      "Concessions",
+      "Assumptions",
+      "Risks",
+      "Unresolved questions",
+      "Next actions",
+      "Protocol record",
+    ];
+    const render = skill.slice(skill.indexOf("## Final rendering"));
+
+    let prior = -1;
+    for (const heading of headings) {
+      const current = render.indexOf(`### ${heading}`);
+      expect(current).toBeGreaterThan(prior);
+      prior = current;
+    }
+    for (const field of [
+      "topic",
+      "room_id",
+      "participants[]",
+      "options[]",
+      "consensus[]",
+      "dissent[]",
+      "concessions[]",
+      "assumptions[]",
+      "risks[]",
+      "unresolved_questions[]",
+      "recommendation",
+      "next_actions[]",
+      "protocol_violations[]",
+      "non_responses[]",
+    ]) {
+      expect(skill).toContain(field);
+    }
+    expect(skill).toContain(
+      "Consensus requires explicit support from at least two seats and no unresolved contradiction from those supporters",
+    );
+    expect(skill).toContain("Never erase or relabel dissent as consensus");
+  });
+
+  test("boardroom preserves settled evidence through every failure path", async () => {
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(skill).toContain(
+      "Invalid invocation or persona YAML: stop before spawn with the concrete validation error",
+    );
+    expect(skill).toContain(
+      "Spawn failure before readiness: terminate the room, identify the failed participant, and never start a partial boardroom",
+    );
+    expect(skill).toContain(
+      "Non-chair member timeout after readiness: preserve the attributed non-response and continue",
+    );
+    expect(skill).toContain(
+      "Chair failure: terminate the room and render every complete settled member report plus the exact chair failure",
+    );
+    expect(skill).toContain("No substitute chair");
+    expect(skill).toContain(
+      "Schema-invalid result: identify the participant and schema failure while preserving all complete settled reports",
+    );
+    expect(skill).toContain(
+      "Wrong-room or malformed message: preserve it as a protocol violation and never count it toward a barrier",
+    );
+    expect(skill).toContain(
+      "User cancellation: stop outstanding agents and render cancellation without a recommendation",
+    );
+    expect(skill).toContain("Never author replacement minutes or synthetic consensus");
+  });
+
+  test("boardroom skill contains only its declarative contract", async () => {
+    const entries = await readdir(path.join(root, "skills/model-boardroom"));
+    const skill = await text("skills/model-boardroom/SKILL.md");
+
+    expect(entries).toEqual(["SKILL.md"]);
+    expect(skill).toContain("native declarative orchestration only");
+    expect(skill).toContain(
+      "No executable parser, custom runtime, subprocess orchestration, or second message bus",
+    );
+  });
 });
