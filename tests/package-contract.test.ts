@@ -699,40 +699,75 @@ describe("fusion agents", () => {
     }
   });
 
-  test("enforces native request-message correlation throughout the boardroom", async () => {
+  test("enforces portable logical correlation across every boardroom and debate role", async () => {
     const docs = await agentDocs();
     const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
-    const memberNames = [
+    const boardNames = [
+      "omp-fusion-board-chair",
       "omp-fusion-board-member-fable",
       "omp-fusion-board-member-sol",
       "omp-fusion-board-member-opus",
     ] as const;
+    const debateNames = [
+      "omp-fusion-debate-advocate-fable",
+      "omp-fusion-debate-advocate-sol",
+      "omp-fusion-debate-judge",
+    ] as const;
+    const envelopeFields = [
+      "ROOM",
+      "ROUND",
+      "TYPE",
+      "THREAD",
+      "MSG",
+      "IN_REPLY_TO",
+      "TO",
+    ];
 
-    const memberCorrelationSentence =
-      "For every `READY_REQUEST`, `OPENING_REQUEST`, and `REVISION_REQUEST`, send the corresponding READY, OPENING, or REVISION with native `replyTo` set to the exact received request message ID.";
-    for (const name of memberNames) {
+    for (const name of [...boardNames, ...debateNames]) {
       const body = byName.get(name)?.body;
       expect(body, name).toBeDefined();
-      expect(body, name).toContain(memberCorrelationSentence);
+      for (const field of envelopeFields) {
+        expect(body, `${name}:${field}`).toContain(field);
+      }
+      expect(body, name).toContain("logical");
+      expect(body, name).not.toMatch(/native `replyTo` is authoritative/i);
+      expect(body, name).not.toMatch(/require(?:s|d)? native `replyTo`/i);
+    }
+
+    for (const name of boardNames.slice(1)) {
+      const body = byName.get(name)?.body ?? "";
       expect(body, name).toContain(
-        "The stable thread ID never substitutes for that native message ID.",
+        "READY, OPENING, and REVISION each use a new deterministic logical `MSG` and set `IN_REPLY_TO` to the exact logical `MSG` of the corresponding request.",
+      );
+      expect(body, name).toContain(
+        "A CHALLENGE is a new request with `IN_REPLY_TO none`; its ANSWER uses a new deterministic logical `MSG` and echoes the challenge `MSG` in `IN_REPLY_TO`.",
       );
     }
 
-    const chair = byName.get("omp-fusion-board-chair")?.body;
-    expect(chair).toBeDefined();
+    const chair = byName.get("omp-fusion-board-chair")?.body ?? "";
     expect(chair).toContain(
-      "For each READY, OPENING, and REVISION response, require native `replyTo` to equal the exact received `READY_REQUEST`, `OPENING_REQUEST`, or `REVISION_REQUEST` message ID, respectively.",
+      "Validate room, round, native sender, exact recipient, type, thread, logical `MSG`, and logical `IN_REPLY_TO` before counting a response.",
     );
-    expect(chair).toContain("Any missing or wrong native `replyTo` is protocol-invalid");
     expect(chair).toContain(
-      "Invalid OPENING or REVISION responses are protocol violations and do not count toward their barrier.",
+      "Invalid READY correlation terminates the entire room before Round 2; invalid later correlation is preserved as a protocol violation and does not count toward its barrier.",
     );
-    expect(chair).toContain("must not be counted");
-    expect(chair).toContain("terminate the entire room");
-    expect(chair).toContain("before Round 2");
-    expect(chair).toContain(
-      "For an overdue expected valid message, wait 120 seconds, send exactly one reminder to that peer, then allow 30 seconds of grace; after grace, a readiness failure terminates the room, and for barriers after readiness record the non-response with participant, round, and message type and continue without inventing content.",
+
+    for (const name of debateNames.slice(0, 2)) {
+      const body = byName.get(name)?.body ?? "";
+      expect(body, name).toContain(
+        "For QUESTION, set `MSG` to its unique `question_id` and `IN_REPLY_TO` to `none`.",
+      );
+      expect(body, name).toContain(
+        "For ANSWER, create a new deterministic logical `MSG` and set `IN_REPLY_TO` to the exact received `question_id`.",
+      );
+    }
+
+    const judge = byName.get("omp-fusion-debate-judge")?.body ?? "";
+    expect(judge).toContain(
+      "validate room, round, sender, recipient, type, thread, logical `MSG`, and logical `IN_REPLY_TO`",
+    );
+    expect(judge).toContain(
+      "QUESTION `MSG` equals its unique `question_id` and each ANSWER `IN_REPLY_TO` equals that exact `question_id`",
     );
   });
 

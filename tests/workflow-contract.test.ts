@@ -717,23 +717,38 @@ Read and follow \`skill://model-boardroom\` for this request:
     expect(skill).toContain("No self-directed, unsolicited, delegated, or descendant messages");
   });
 
-  test("boardroom uses the exact message envelope and native reply correlation", async () => {
+  test("boardroom uses the exact logical envelope and portable correlation authority", async () => {
     const skill = await text("skills/model-boardroom/SKILL.md");
 
     expect(skill).toContain(`ROOM <invocation-id>
 ROUND <number>
 TYPE <message-type>
 THREAD <stable-thread-id>
+MSG <logical-message-id>
+IN_REPLY_TO <logical-message-id-or-none>
 TO <exact-agent-id>
-
-<body>`);
-    expect(skill).toContain("native `replyTo` is authoritative");
+<payload>`);
+    expect(skill).toContain(
+      "`<room-id>::<sender-runtime-agent-id>::r<round>::<message-type>::s<sender-local-sequence>`",
+    );
+    expect(skill).toContain("Every sender-authored logical `MSG` is unique within the room");
+    expect(skill).toContain(
+      "A request has `IN_REPLY_TO none`; its response echoes the request's exact logical `MSG` in `IN_REPLY_TO`",
+    );
+    expect(skill).toContain(
+      "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
+    );
+    expect(skill).toContain(
+      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID",
+    );
+    expect(skill).toContain("Never invent a native message ID");
+    expect(skill).not.toContain("native `replyTo` is authoritative");
     expect(skill).toContain(
       "A delivery receipt proves delivery only, never a substantive response",
     );
     expect(skill).toContain("Maintain a chair-owned response ledger");
     expect(skill).toContain(
-      "Wrong room, round, sender, recipient, type, or thread is a protocol violation",
+      "Wrong room, round, sender, recipient, type, thread, logical message ID, or logical correlation is a protocol violation",
     );
     expect(skill).toContain(
       "Preserve the violating message and do not count it toward any barrier",
@@ -771,7 +786,7 @@ TO <exact-agent-id>
       "Do not open Round 4 until every active seat has sent its one challenge or has an attributed timeout",
     );
     expect(skill).toContain(
-      "Each challenged seat sends exactly one answer with native `replyTo`",
+      "Each challenged seat sends exactly one logically correlated answer",
     );
     expect(skill).toContain(
       "Do not open Round 5 until every challenge has one correlated answer or an attributed timeout",
@@ -1015,7 +1030,7 @@ Read and follow \`skill://model-debate\` for this request:
     );
   });
 
-  test("debate runs the fixed native IRC protocol with correlated cross-examination", async () => {
+  test("debate runs the fixed logical protocol with correlated cross-examination", async () => {
     const skill = await text("skills/model-debate/SKILL.md");
     const rounds = [
       "## Round 1 — Opening",
@@ -1035,9 +1050,28 @@ Read and follow \`skill://model-debate\` for this request:
 ROUND <number>
 TYPE <message-type>
 THREAD <stable-thread-id>
+MSG <logical-message-id>
+IN_REPLY_TO <logical-message-id-or-none>
 TO <exact-agent-id>
-
-<body>`);
+<payload>`);
+    expect(skill).toContain(
+      "`<debate-id>::<sender-runtime-agent-id>::r<round>::<message-type>::s<sender-local-sequence>`",
+    );
+    expect(skill).toContain("Every sender-authored logical `MSG` is unique within its debate");
+    expect(skill).toContain(
+      "For `QUESTION`, `MSG` is exactly its unique `question_id` and `IN_REPLY_TO` is `none`",
+    );
+    expect(skill).toContain(
+      "For `ANSWER`, `IN_REPLY_TO` is exactly the received question's `question_id`",
+    );
+    expect(skill).toContain(
+      "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
+    );
+    expect(skill).toContain(
+      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID",
+    );
+    expect(skill).toContain("Never invent a native message ID");
+    expect(skill).not.toContain("Native `replyTo` is authoritative");
     expect(skill).toContain(
       "Address every native `hub send` to the bound exact opponent runtime agent ID",
     );
@@ -1049,10 +1083,6 @@ TO <exact-agent-id>
     expect(skill).toContain(
       "Require exactly four answers per debate, one for each question",
     );
-    expect(skill).toContain(
-      "Every answer uses native `replyTo` with the exact received question message ID",
-    );
-    expect(skill).toContain("Native `replyTo` is authoritative");
     expect(skill).toContain(
       "A delivery receipt proves delivery only, never a substantive answer",
     );
@@ -1102,7 +1132,7 @@ TO <exact-agent-id>
     const skill = await text("skills/model-debate/SKILL.md");
 
     expect(skill).toContain(
-      "Wrong room, round, sender, recipient, type, thread, or `replyTo` is a protocol violation",
+      "Wrong room, round, sender, recipient, type, thread, logical message ID, or logical correlation is a protocol violation",
     );
     expect(skill).toContain(
       "Preserve every malformed or wrong-room message and never count it toward a barrier",

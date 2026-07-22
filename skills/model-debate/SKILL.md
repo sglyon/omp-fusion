@@ -97,14 +97,17 @@ ROOM <debate-id>
 ROUND <number>
 TYPE <message-type>
 THREAD <stable-thread-id>
+MSG <logical-message-id>
+IN_REPLY_TO <logical-message-id-or-none>
 TO <exact-agent-id>
-
-<body>
+<payload>
 ```
 
-The native sender identity is authoritative; never trust a body-authored sender. Each debate uses its own stable thread namespace. The host maintains an ordered protocol ledger keyed by debate ID, round, expected sender runtime ID, exact recipient runtime ID, type, thread, native message ID, and, when required, native `replyTo`. A delivery receipt proves delivery only, never a substantive answer. Native `replyTo` is authoritative; a body-authored message ID or matching thread never substitutes for native correlation.
+The native sender identity is authoritative for sender attribution; never trust a body-authored sender. Each debate uses its own stable thread and logical-ID namespace. Every sender creates each logical `MSG` deterministically as `<debate-id>::<sender-runtime-agent-id>::r<round>::<message-type>::s<sender-local-sequence>`, where the final component is that sender's monotonic sequence for the debate, round, and type. Every sender-authored logical `MSG` is unique within its debate. Reject a duplicate or an ID whose debate, sender, round, type, or sequence scope disagrees with its envelope.
 
-Wrong room, round, sender, recipient, type, thread, or `replyTo` is a protocol violation. Preserve every malformed or wrong-room message and never count it toward a barrier. Duplicate, premature, stale, unsolicited, self-directed, descendant-authored, or cross-debate messages are also violations. A missing question, correlated answer, rebuttal, concession, or closing remains visible in `protocol_failures[]`. Do not repair or silently discard any record.
+A request has `IN_REPLY_TO none`; its response echoes the request's exact logical `MSG` in `IN_REPLY_TO`. Messages that are neither requests nor responses also use `IN_REPLY_TO none`. For `QUESTION`, `MSG` is exactly its unique `question_id` and `IN_REPLY_TO` is `none`; construct that `question_id` with the same deterministic format. For `ANSWER`, `IN_REPLY_TO` is exactly the received question's `question_id`, and the answer has its own deterministic logical `MSG`. Logical `MSG` and `IN_REPLY_TO` are the correlation authority; a matching thread alone is insufficient. Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat a delivery receipt as exposing one.
+
+The host maintains an ordered protocol ledger keyed by debate ID, round, expected sender runtime ID, exact recipient runtime ID, type, thread, logical `MSG`, and required logical `IN_REPLY_TO`. A delivery receipt proves delivery only, never a substantive answer. Wrong room, round, sender, recipient, type, thread, logical message ID, or logical correlation is a protocol violation. Preserve every malformed or wrong-room message and never count it toward a barrier. Duplicate, premature, stale, unsolicited, self-directed, descendant-authored, or cross-debate messages are also violations. A missing question, correlated answer, rebuttal, concession, or closing remains visible in `protocol_failures[]`. Do not repair or silently discard any record.
 
 Each expected round item has a 120-second deadline measured from the round opening or preceding barrier. At expiry, send the missing advocate exactly one direct reminder to its bound runtime ID and allow exactly 30 seconds of grace. A receipt, invalid message, or unrelated traffic resets neither timer. After grace, settle the item as an attributed timeout; preserve any late message but do not replace the settled default. An advocate timeout becomes an attributed default in the ordered record. The judge must reduce verdict confidence and identify every default.
 
@@ -114,11 +117,11 @@ Each side submits exactly one opening for its assigned side, grounded in the imm
 
 ## Round 2 — Questions
 
-Each side sends exactly two direct questions to its opponent. Send each question as a separate `TYPE QUESTION` native message with a unique stable thread ID, exact Debate ID, and exact opponent runtime ID. Questions are ordered affirmative 1, affirmative 2, negative 1, negative 2 in the record. Do not open Round 3 until all four questions are recorded or each missing question has an attributed timeout.
+Each side sends exactly two direct questions to its opponent. Send each question as a separate `TYPE QUESTION` native message with `MSG` exactly equal to its unique deterministic `question_id`, `IN_REPLY_TO none`, a unique stable thread ID, exact Debate ID, and exact opponent runtime ID. Questions are ordered affirmative 1, affirmative 2, negative 1, negative 2 in the record. Do not open Round 3 until all four questions are recorded or each missing question has an attributed timeout.
 
 ## Round 3 — Answers
 
-Require exactly four answers per debate, one for each question. Every answer uses native `replyTo` with the exact received question message ID and is sent directly to the exact questioner as `TYPE ANSWER` on the received stable thread. Each advocate answers exactly the opponent's two questions and never invents an answer for a missing or invalid question. Record answers in their corresponding question order. Do not open Round 4 until every valid question has one correlated answer or an attributed timeout.
+Require exactly four answers per debate, one for each question. Every answer has a new deterministic logical `MSG`, sets `IN_REPLY_TO` to the exact received question's `question_id`, and is sent directly to the exact questioner as `TYPE ANSWER` on the received stable thread. Each advocate answers exactly the opponent's two questions and never invents an answer for a missing or invalid question. Record answers in their corresponding question order. Do not open Round 4 until every valid question has one logically correlated answer or an attributed timeout.
 
 ## Round 4 — Rebuttal and concession
 
@@ -132,7 +135,7 @@ Each side submits exactly one closing tied to the immutable judging criteria. Cl
 
 Start one fresh judge only after every required advocate record has settled. An attributed timeout or schema-invalid advocate output is a settled default in place of a record, not a complete record. Advocate timeouts and schema-invalid outputs may settle as attributed defaults; an advocate spawn failure may not. Build `judgeContext` only after the final required barrier.
 
-`judgeContext` is one named lossless envelope containing the immutable `MotionFrame` and each complete advocate record in protocol order. It contains the exact original motion, mode, immutable criteria and exclusions, assignment mapping, debate IDs, live identity bindings, native message IDs, native `replyTo` correlations, ordered messages, violations, timeouts, defaults, complete strict advocate outputs, and any schema-invalid advocate output preserved intact as an attributed default. In quick mode include Debate A as Fable affirmative with Sol negative. In rigorous mode include both crossed records: Fable affirmative with Sol negative, then Sol affirmative with Fable negative. Pass the envelope unchanged; do not summarize, normalize, infer, reconstruct, or author arguments.
+`judgeContext` is one named lossless envelope containing the immutable `MotionFrame` and each complete advocate record in protocol order. It contains the exact original motion, mode, immutable criteria and exclusions, assignment mapping, debate IDs, live identity bindings, logical `MSG` and `IN_REPLY_TO` correlations, any supplemental native IDs actually exposed by tool results, ordered messages, violations, timeouts, defaults, complete strict advocate outputs, and any schema-invalid advocate output preserved intact as an attributed default. In quick mode include Debate A as Fable affirmative with Sol negative. In rigorous mode include both crossed records: Fable affirmative with Sol negative, then Sol affirmative with Fable negative. Pass the envelope unchanged; do not summarize, normalize, infer, reconstruct, or author arguments.
 
 Define `judgeTask` to validate the supplied envelope against the registered judge contract, apply only the immutable criteria, preserve both sides and all failures, and return the strict output. Require each `protocol_failures[].failure` string to preserve the envelope's exact identity, round, obligation, deadline, and failure detail so no host augmentation is needed. The judge validates protocol completeness before returning one strict `DebateVerdict`.
 
