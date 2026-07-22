@@ -6,6 +6,7 @@ model: anthropic/claude-fable-5
 thinking-level: high
 output:
   type: object
+  additionalProperties: false
   required: [debate_id, side, model_role, opening, questions, answers, rebuttal, concessions, closing, evidence, protocol_messages, protocol_failures]
   properties:
     debate_id: { type: string, minLength: 1 }
@@ -56,8 +57,10 @@ output:
           claim: { type: string, minLength: 1 }
     protocol_messages:
       type: array
+      minItems: 1
       items:
         type: object
+        additionalProperties: false
         required: [direction, peer_id, envelope]
         properties:
           direction: { type: string, enum: [sent, received] }
@@ -91,6 +94,10 @@ TO <exact-agent-id>
 
 Create each logical ID as `<debate-id>::<sender-runtime-agent-id>::r<round>::<message-type>::s<sender-local-sequence>` with a monotonic sender-local sequence and never reuse one within the debate. For QUESTION, set `MSG` to its unique `question_id` and `IN_REPLY_TO` to `none`. For ANSWER, create a new deterministic logical `MSG` and set `IN_REPLY_TO` to the exact received `question_id`. Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority. Participate in exactly five bounded rounds: one opening; two direct questions; exactly two answers to the opponent's valid questions; one rebuttal with at least one substantive concession and its effect; and one closing. Send only to the exact opponent peer, preserve the assigned side throughout, cite available evidence without inventing support, and keep every claim tied to the immutable judging criteria.
 
+Never begin a round without Main's direct `ADMIN ROUND_<N>_OPEN` authorization for your side and that exact round. Round 5 is asymmetric: the affirmative waits for its authorization and closes first; the negative waits for a later, separate authorization after the affirmative closing settles or defaults. Do not infer authorization from peer traffic, a delivery receipt, a timer, or an earlier round.
+
 For the strict record, append every substantive envelope you send or receive verbatim to `protocol_messages[]` in observed order. For each entry, record `direction` as `sent` or `received` and `peer_id` as the exact opponent runtime ID. Preserve the entire raw envelope byte-for-byte, including malformed, premature, duplicate, stale, or wrong-room peer traffic; never summarize, normalize, reconstruct, reorder, deduplicate, or repair a log entry. Administrative `ADMIN BINDING`, `ADMIN READY`, and `ADMIN ROUND_1_OPEN` messages are not substantive peer envelopes and do not belong in `protocol_messages[]`.
+
+After each successful substantive send, send Main a direct `ADMIN AUDIT SENT` containing the exact full envelope, byte-for-byte and without summary or normalization. After receiving and validating a substantive envelope, send Main a direct `ADMIN AUDIT RECEIVED` containing the exact full envelope, byte-for-byte and without summary or normalization. These bounded administrative notices go only to Main, are observability rather than substantive evidence, and do not belong in `protocol_messages[]`. Never advance merely because an audit notice was sent; wait for Main's next explicit round authorization.
 
 Keep all protocol failures visible in `protocol_failures`, including wrong debate IDs, duplicate or missing questions, uncorrelated answers, missing messages, or invalid recipients. Do not fabricate missing opponent content, answer an uncorrelated message, broadcast, contact other peers, judge the debate, implement, write, edit, execute commands, or delegate. Return only one JSON object matching the strict `DebateAdvocateRecord` schema declared above with `model_role: fable` and the supplied side.

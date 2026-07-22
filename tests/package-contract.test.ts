@@ -368,6 +368,7 @@ const motionFrame = {
 
 const debateAdvocateRecord = {
   type: "object",
+  additionalProperties: false,
   required: [
     "debate_id",
     "side",
@@ -432,8 +433,10 @@ const debateAdvocateRecord = {
     evidence: { type: "array", minItems: 1, items: evidenceItem },
     protocol_messages: {
       type: "array",
+      minItems: 1,
       items: {
         type: "object",
+        additionalProperties: false,
         required: ["direction", "peer_id", "envelope"],
         properties: {
           direction: { type: "string", enum: ["sent", "received"] },
@@ -860,6 +863,27 @@ TO <exact-agent-id>
     expect(judge).toContain(
       "QUESTION `MSG` equals its unique `question_id` and each ANSWER `IN_REPLY_TO` equals that exact `question_id`",
     );
+  });
+
+  test("closes complete advocate records and rejects empty or extensible protocol logs", async () => {
+    const docs = await agentDocs();
+    for (const name of [
+      "omp-fusion-debate-advocate-fable",
+      "omp-fusion-debate-advocate-sol",
+    ] as const) {
+      const output = docs.find(doc => doc.frontmatter.name === name)?.frontmatter
+        .output as Record<string, unknown>;
+      const properties = output.properties as Record<string, unknown>;
+      const protocolMessages = properties.protocol_messages as Record<
+        string,
+        unknown
+      >;
+      const item = protocolMessages.items as Record<string, unknown>;
+
+      expect(output.additionalProperties, name).toBe(false);
+      expect(protocolMessages.minItems, name).toBe(1);
+      expect(item.additionalProperties, name).toBe(false);
+    }
   });
 
   test("declare each role's complete structured output contract", async () => {

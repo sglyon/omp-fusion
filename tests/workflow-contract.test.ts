@@ -25,6 +25,236 @@ function frontmatter(document: string): Record<string, unknown> {
 }
 
 
+type DebateSide = "affirmative" | "negative";
+type ProtocolDirection = "sent" | "received";
+type ProtocolFixtureEntry = {
+  direction: ProtocolDirection;
+  peer_id: string;
+  envelope: string;
+};
+type AuditFixtureEntry =
+  | { kind: "ROUND_OPEN"; side: DebateSide; round: number; at: number }
+  | {
+      kind: "SENT" | "RECEIVED";
+      side: DebateSide;
+      envelope: string;
+      at: number;
+    };
+
+const fixtureAgentIds: Record<DebateSide, string> = {
+  affirmative: "AffirmativeAgent",
+  negative: "NegativeAgent",
+};
+const fixtureObligations: Record<string, number> = {
+  "1:OPENING": 1,
+  "2:QUESTION": 2,
+  "3:ANSWER": 2,
+  "4:REBUTTAL_CONCESSION": 1,
+  "5:CLOSING": 1,
+};
+
+function fixtureEnvelope(
+  side: DebateSide,
+  round: number,
+  type: string,
+  sequence: number,
+): string {
+  const recipient =
+    side === "affirmative" ? fixtureAgentIds.negative : fixtureAgentIds.affirmative;
+  return `ROOM fixture
+ROUND ${round}
+TYPE ${type}
+THREAD fixture-thread
+MSG fixture::${fixtureAgentIds[side]}::r${round}::${type.toLowerCase()}::s${sequence}
+IN_REPLY_TO none
+TO ${recipient}
+payload-${side}-${round}-${type}-${sequence}`;
+}
+
+function completeDebateFixture(): {
+  logs: Record<DebateSide, ProtocolFixtureEntry[]>;
+  audit: AuditFixtureEntry[];
+} {
+  const logs: Record<DebateSide, ProtocolFixtureEntry[]> = {
+    affirmative: [],
+    negative: [],
+  };
+  const audit: AuditFixtureEntry[] = [];
+  let at = 0;
+  const rounds = [
+    [1, "OPENING", 1],
+    [2, "QUESTION", 2],
+    [3, "ANSWER", 2],
+    [4, "REBUTTAL_CONCESSION", 1],
+    [5, "CLOSING", 1],
+  ] as const;
+
+  for (const [round, type, count] of rounds) {
+    const sides: DebateSide[] = ["affirmative", "negative"];
+    for (const side of sides) {
+      audit.push({ kind: "ROUND_OPEN", side, round, at: at++ });
+      const opponent = side === "affirmative" ? "negative" : "affirmative";
+      for (let sequence = 1; sequence <= count; sequence += 1) {
+        const envelope = fixtureEnvelope(side, round, type, sequence);
+        logs[side].push({
+          direction: "sent",
+          peer_id: fixtureAgentIds[opponent],
+          envelope,
+        });
+        audit.push({ kind: "SENT", side, envelope, at: at++ });
+        logs[opponent].push({
+          direction: "received",
+          peer_id: fixtureAgentIds[side],
+          envelope,
+        });
+        audit.push({ kind: "RECEIVED", side: opponent, envelope, at: at++ });
+      }
+    }
+  }
+  return { logs, audit };
+}
+
+function reconcileDebateFixture(
+  logs: Record<DebateSide, ProtocolFixtureEntry[]>,
+  audit: AuditFixtureEntry[],
+): string[] {
+  const failures: string[] = [];
+  const sides: DebateSide[] = ["affirmative", "negative"];
+  const messageAudit = audit.filter(
+    (entry): entry is Extract<AuditFixtureEntry, { kind: "SENT" | "RECEIVED" }> =>
+      entry.kind !== "ROUND_OPEN",
+  );
+
+  for (const side of sides) {
+    const opponent = side === "affirmative" ? "negative" : "affirmative";
+    if (logs[side].length === 0) failures.push(`${side}: empty log`);
+
+    const sent = logs[side].filter(entry => entry.direction === "sent");
+    const receivedCounterparts = logs[opponent].filter(
+      entry =>
+        entry.direction === "received" &&
+        entry.peer_id === fixtureAgentIds[side],
+    );
+    if (
+      sent.map(entry => entry.envelope).join("\u0000") !==
+      receivedCounterparts.map(entry => entry.envelope).join("\u0000")
+    ) {
+      failures.push(`${side}: counterpart order or bytes mismatch`);
+    }
+
+    for (const entry of logs[side]) {
+      const expectedKind = entry.direction === "sent" ? "SENT" : "RECEIVED";
+      const auditCopies = messageAudit.filter(
+        notice =>
+          notice.kind === expectedKind &&
+          notice.side === side &&
+          notice.envelope === entry.envelope,
+      );
+      if (auditCopies.length !== 1) {
+        failures.push(`${side}: ${expectedKind} audit count ${auditCopies.length}`);
+      }
+    }
+
+    for (const [key, expectedCount] of Object.entries(fixtureObligations)) {
+      const [roundText, type] = key.split(":");
+      const count = sent.filter(
+        entry =>
+          entry.envelope.includes(`ROUND ${roundText}\n`) &&
+          entry.envelope.includes(`TYPE ${type}\n`),
+      ).length;
+      if (count !== expectedCount) {
+        failures.push(`${side}: ${key} obligation ${count}/${expectedCount}`);
+      }
+    }
+  }
+
+  for (const notice of messageAudit) {
+    const copies = messageAudit.filter(
+      candidate =>
+        candidate.kind === notice.kind &&
+        candidate.side === notice.side &&
+        candidate.envelope === notice.envelope,
+    );
+    if (copies.length !== 1) failures.push(`duplicate ${notice.kind} audit`);
+
+    const round = Number(/\nROUND (\d+)\n/.exec(`\n${notice.envelope}\n`)?.[1]);
+    const senderSide =
+      notice.kind === "SENT"
+        ? notice.side
+        : notice.side === "affirmative"
+          ? "negative"
+          : "affirmative";
+    const authorization = audit.find(
+      entry =>
+        entry.kind === "ROUND_OPEN" &&
+        entry.side === senderSide &&
+        entry.round === round,
+    );
+    if (!authorization || authorization.at >= notice.at) {
+      failures.push(`${senderSide}: premature round ${round}`);
+    }
+  }
+
+  for (const notice of messageAudit.filter(entry => entry.kind === "SENT")) {
+    const recipientSide =
+      notice.side === "affirmative" ? "negative" : "affirmative";
+    const receipts = messageAudit.filter(
+      candidate =>
+        candidate.kind === "RECEIVED" &&
+        candidate.side === recipientSide &&
+        candidate.envelope === notice.envelope &&
+        candidate.at > notice.at,
+    );
+    if (receipts.length !== 1) failures.push("unpaired host audit");
+  }
+
+  for (const authorization of audit.filter(
+    (entry): entry is Extract<AuditFixtureEntry, { kind: "ROUND_OPEN" }> =>
+      entry.kind === "ROUND_OPEN" && entry.round > 1,
+  )) {
+    const priorRound = authorization.round - 1;
+    const priorObligation = Object.entries(fixtureObligations).find(([key]) =>
+      key.startsWith(`${priorRound}:`),
+    );
+    const requiredReceipts = 2 * (priorObligation?.[1] ?? 0);
+    const settledReceipts = messageAudit.filter(
+      entry =>
+        entry.kind === "RECEIVED" &&
+        entry.envelope.includes(`ROUND ${priorRound}\n`) &&
+        entry.at < authorization.at,
+    ).length;
+    if (settledReceipts !== requiredReceipts) {
+      failures.push(
+        `round ${authorization.round} opened before round ${priorRound} barrier`,
+      );
+    }
+  }
+
+  const negativeClosingOpen = audit.find(
+    entry =>
+      entry.kind === "ROUND_OPEN" &&
+      entry.side === "negative" &&
+      entry.round === 5,
+  );
+  const affirmativeClosingReceipt = messageAudit.find(
+    entry =>
+      entry.kind === "RECEIVED" &&
+      entry.side === "negative" &&
+      entry.envelope.includes("ROUND 5\n") &&
+      entry.envelope.includes("TYPE CLOSING\n"),
+  );
+  if (
+    !negativeClosingOpen ||
+    !affirmativeClosingReceipt ||
+    negativeClosingOpen.at <= affirmativeClosingReceipt.at
+  ) {
+    failures.push("negative closing opened before affirmative closing settled");
+  }
+
+  return [...new Set(failures)];
+}
+
+
 describe("fusion workflows", () => {
   test("rejects extra native-ID claims beside the canonical rule", () => {
     expect(() =>
@@ -1130,6 +1360,155 @@ Read and follow \`skill://model-debate\` for this request. This adapter instruct
     );
     expect(judge).toContain(
       "Treat every missing, duplicate, reordered, or byte-mismatched counterpart as a protocol failure",
+    );
+  });
+
+  test("debate makes every peer envelope directly auditable and every round host-authorized", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const advocates = await Promise.all([
+      text("agents/omp-fusion-debate-advocate-fable.md"),
+      text("agents/omp-fusion-debate-advocate-sol.md"),
+    ]);
+
+    for (const advocate of advocates) {
+      expect(advocate).toContain(
+        "After each successful substantive send, send Main a direct `ADMIN AUDIT SENT` containing the exact full envelope",
+      );
+      expect(advocate).toContain(
+        "After receiving and validating a substantive envelope, send Main a direct `ADMIN AUDIT RECEIVED` containing the exact full envelope",
+      );
+      expect(advocate).toContain(
+        "Never begin a round without Main's direct `ADMIN ROUND_<N>_OPEN` authorization",
+      );
+    }
+
+    expect(skill).toContain(
+      "pair exactly one `ADMIN AUDIT SENT` with exactly one `ADMIN AUDIT RECEIVED` by byte-identical full envelope",
+    );
+    expect(skill).toContain(
+      "Administrative audit notices are observability only and never substantive evidence by themselves.",
+    );
+    expect(skill).toContain(
+      "Send `ADMIN ROUND_<N>_OPEN` only after every obligation in the prior round has a paired audit or attributed timeout.",
+    );
+    expect(skill).toContain(
+      "Start that round's 120-second deadline when Main sends its explicit opening authorization",
+    );
+    expect(skill).toContain(
+      "After 120 seconds, send each missing advocate exactly one direct reminder and allow exactly 30 additional seconds of grace.",
+    );
+    expect(skill).toContain(
+      "In Round 5 authorize the affirmative first; authorize the negative only after the affirmative closing is paired or defaults.",
+    );
+  });
+
+  test("debate reconciliation matrix rejects every deterministic audit divergence", () => {
+    const valid = completeDebateFixture();
+    expect(reconcileDebateFixture(valid.logs, valid.audit)).toEqual([]);
+
+    const premature = structuredClone(valid);
+    const firstOpening = premature.audit.find(
+      entry =>
+        entry.kind === "ROUND_OPEN" &&
+        entry.side === "affirmative" &&
+        entry.round === 1,
+    );
+    expect(firstOpening).toBeDefined();
+    firstOpening!.at = Number.MAX_SAFE_INTEGER;
+    expect(reconcileDebateFixture(premature.logs, premature.audit)).toContain(
+      "affirmative: premature round 1",
+    );
+
+    const prematureBarrier = structuredClone(valid);
+    const roundTwoOpen = prematureBarrier.audit.find(
+      entry =>
+        entry.kind === "ROUND_OPEN" &&
+        entry.side === "affirmative" &&
+        entry.round === 2,
+    );
+    expect(roundTwoOpen).toBeDefined();
+    roundTwoOpen!.at = -1;
+    expect(
+      reconcileDebateFixture(prematureBarrier.logs, prematureBarrier.audit),
+    ).toContain("round 2 opened before round 1 barrier");
+
+    const empty = structuredClone(valid);
+    empty.logs.affirmative = [];
+    empty.logs.negative = [];
+    expect(reconcileDebateFixture(empty.logs, empty.audit)).toEqual(
+      expect.arrayContaining(["affirmative: empty log", "negative: empty log"]),
+    );
+
+    const missing = structuredClone(valid);
+    const missingIndex = missing.logs.negative.findIndex(
+      entry =>
+        entry.direction === "received" &&
+        entry.envelope.includes("ROUND 1\n"),
+    );
+    expect(missingIndex).toBeGreaterThan(-1);
+    missing.logs.negative.splice(missingIndex, 1);
+    expect(reconcileDebateFixture(missing.logs, missing.audit)).toContain(
+      "affirmative: counterpart order or bytes mismatch",
+    );
+
+    const duplicate = structuredClone(valid);
+    const sentNotice = duplicate.audit.find(entry => entry.kind === "SENT");
+    expect(sentNotice).toBeDefined();
+    duplicate.audit.push({ ...sentNotice!, at: duplicate.audit.length });
+    expect(reconcileDebateFixture(duplicate.logs, duplicate.audit)).toContain(
+      "duplicate SENT audit",
+    );
+
+    const reordered = structuredClone(valid);
+    const questionIndexes = reordered.logs.negative
+      .map((entry, index) => ({ entry, index }))
+      .filter(
+        ({ entry }) =>
+          entry.direction === "received" &&
+          entry.envelope.includes("ROUND 2\n"),
+      )
+      .map(({ index }) => index);
+    expect(questionIndexes).toHaveLength(2);
+    const firstQuestion = reordered.logs.negative[questionIndexes[0]!];
+    reordered.logs.negative[questionIndexes[0]!] =
+      reordered.logs.negative[questionIndexes[1]!]!;
+    reordered.logs.negative[questionIndexes[1]!] = firstQuestion!;
+    expect(reconcileDebateFixture(reordered.logs, reordered.audit)).toContain(
+      "affirmative: counterpart order or bytes mismatch",
+    );
+
+    const byteMismatch = structuredClone(valid);
+    const received = byteMismatch.logs.negative.find(
+      entry => entry.direction === "received",
+    );
+    expect(received).toBeDefined();
+    received!.envelope += " ";
+    expect(reconcileDebateFixture(byteMismatch.logs, byteMismatch.audit)).toContain(
+      "affirmative: counterpart order or bytes mismatch",
+    );
+  });
+
+  test("debate cross-checks strict semantic records against the host audit ledger before judgment", async () => {
+    const skill = await text("skills/model-debate/SKILL.md");
+    const judge = await text("agents/omp-fusion-debate-judge.md");
+
+    expect(skill).toContain(
+      "A complete record requires every non-default round obligation in `protocol_messages[]`",
+    );
+    expect(skill).toContain(
+      "Cross-reconcile both advocate logs against each other and the host audit ledger before launching the judge.",
+    );
+    expect(skill).toContain(
+      "Missing, duplicate, reordered, byte-mismatched, premature, or unauthorized entries are protocol failures.",
+    );
+    expect(skill).toContain(
+      "Carry the host audit ledger and all reconciliation failures unchanged into `judgeContext`",
+    );
+    expect(judge).toContain(
+      "Cross-check both `protocol_messages[]` logs against the unchanged host audit ledger",
+    );
+    expect(judge).toContain(
+      "Preserve every host or judge-detected protocol failure in the verdict",
     );
   });
 
