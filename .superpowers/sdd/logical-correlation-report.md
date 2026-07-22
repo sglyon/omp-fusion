@@ -71,8 +71,29 @@ Polarity hardening GREEN, after replacing broad token negation with explicit man
 709 expect() calls
 Ran 63 tests across 2 files.
 ```
+Closed-rule regression RED, after adding compound mixed claims while the polarity parser was still active:
+
+```text
+55 pass
+1 fail
+Ran 56 tests across 1 file.
+```
+
+The expected failure showed that `Native replyTo is required but must not be authoritative.` evaded the clause-wide polarity detector.
+
+Closed-rule GREEN, after deleting the natural-language parser and enforcing the one exact canonical rule with no remaining case-insensitive native-ID mention:
+
+```text
+63 pass
+0 fail
+698 expect() calls
+Ran 63 tests across 2 files.
+```
+
+Command: `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts`
+
 
 
 ## Scope and review
 
-Changed only the two focused contract tests, the boardroom and debate skills, the chair, three board members, two debate advocates, debate judge, and this ignored report. Existing unrelated task reports were left untouched. The regression suite now checks the exact ordered envelope and availability-gated supplemental-native rule in every affected role, detects case-insensitive mandatory-native claims with polarity-aware handling of `must not be omitted/missing/absent` and `is not optional`, permits only narrow supplemental negations such as `must not be required/authoritative`, and enforces board notice correlation plus explicit violation attribution. A focused stale-language audit found no positive mandatory or authoritative native-reply language in affected product files; remaining matches are explicitly negated by the required supplemental-only rule. Exact addressing, bounded rounds, failure preservation, strict schemas, and the single-writer/read-only boundaries remain unchanged.
+Changed only the two focused contract tests, the boardroom and debate skills, the chair, three board members, two debate advocates, debate judge, and this ignored report across the complete logical-correlation cutover. Existing unrelated task reports were left untouched. The final regression contract requires exactly one identical canonical supplemental-native rule in every affected role and both skills, removes that exact occurrence once, and rejects any remaining case-insensitive `native replyTo` or `native message ID` mention regardless of intervening punctuation or backticks. The speculative natural-language polarity grammar and its table cases have been deleted. The focused closed-rule change modified no product files. Exact addressing, bounded rounds, failure preservation, strict schemas, and the single-writer/read-only boundaries remain unchanged.

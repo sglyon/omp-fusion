@@ -5,6 +5,18 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dir, "..");
 const text = (relative: string) => Bun.file(path.join(root, relative)).text();
+const canonicalNativeIdRule =
+  "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
+const nativeIdMention =
+  /native[^a-z0-9]*(?:replyto|message[^a-z0-9]*id)/i;
+
+function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
+  expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
+  expect(document.replace(canonicalNativeIdRule, ""), label).not.toMatch(
+    nativeIdMention,
+  );
+}
+
 
 function frontmatter(document: string): Record<string, unknown> {
   const match = document.match(/^---\n([\s\S]*?)\n---\n/);
@@ -12,55 +24,23 @@ function frontmatter(document: string): Record<string, unknown> {
   return YAML.parse(match![1]) as Record<string, unknown>;
 }
 
-function mandatoryNativeClaims(document: string): string[] {
-  return document.split(/[.!?;\n]+/).filter(clause => {
-    const normalized = clause
-      .replaceAll("`", "")
-      .replace(/[_-]+/g, " ")
-      .replace(/\s+/g, " ")
-      .toLowerCase();
-    const namesNativeId = /\bnative (?:replyto|message id)\b/.test(normalized);
-    const makesMandatory =
-      /\b(?:authoritative|authority|required|requires?|mandatory|must|exact(?:ly)? match|barrier)\b/.test(
-        normalized,
-      );
-    const prohibitsAbsence =
-      /\b(?:(?:must|should|may|can) (?:not|never) be|(?:is|are) (?:not|never)) (?:omitted|missing|absent|optional)\b/.test(
-        normalized,
-      );
-    const negatesMandate =
-      /\b(?:supplemental only|non authoritative)\b/.test(normalized) ||
-      /\bnever\b.*\b(?:require|treat)\b/.test(normalized) ||
-      /\b(?:(?:must|should|may|can) not be|(?:is|are) not) (?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
-        normalized,
-      ) ||
-      /\bno native (?:replyto|message id) (?:is |are )?(?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
-        normalized,
-      );
-    return (
-      namesNativeId &&
-      (prohibitsAbsence || (makesMandatory && !negatesMandate))
-    );
-  });
-}
 
 describe("fusion workflows", () => {
-  test("detects mandatory native claims by polarity", () => {
-    const cases = [
-      ["Native replyTo is required.", true],
-      ["Native replyTo must not be omitted.", true],
-      ["Native message ID must not be missing.", true],
-      ["Native replyTo must not be absent.", true],
-      ["Native message ID is not optional.", true],
-      ["Native replyTo must not be required.", false],
-      ["Native message ID must not be authoritative.", false],
-      ["Never require a native message ID.", false],
-      ["Native replyTo is optional.", false],
-      ["Native replyTo is supplemental only.", false],
-    ] as const;
+  test("rejects extra native-ID claims beside the canonical rule", () => {
+    expect(() =>
+      expectOnlyCanonicalNativeIdRule(canonicalNativeIdRule, "canonical rule"),
+    ).not.toThrow();
 
-    for (const [claim, prohibited] of cases) {
-      expect(mandatoryNativeClaims(claim), claim).toHaveLength(prohibited ? 1 : 0);
+    for (const extraClaim of [
+      "Native replyTo is required but must not be authoritative.",
+      "Native message ID is mandatory, but never treat it as correlation authority.",
+    ]) {
+      expect(() =>
+        expectOnlyCanonicalNativeIdRule(
+          `${canonicalNativeIdRule} ${extraClaim}`,
+          extraClaim,
+        ),
+      ).toThrow();
     }
   });
 
@@ -789,10 +769,7 @@ TO <exact-agent-id>
     expect(skill).toContain(
       "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
     );
-    expect(skill).toContain(
-      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.",
-    );
-    expect(mandatoryNativeClaims(skill)).toEqual([]);
+    expectOnlyCanonicalNativeIdRule(skill, "model-boardroom");
     expect(skill).toContain(
       "`VIOLATION_REPORT` envelope `MSG` is the report's own unique deterministic logical ID, distinct from payload `OFFENDING_MSG <logical-message-id-or-none>`.",
     );
@@ -1129,10 +1106,7 @@ TO <exact-agent-id>
     expect(skill).toContain(
       "Logical `MSG` and `IN_REPLY_TO` are the correlation authority",
     );
-    expect(skill).toContain(
-      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.",
-    );
-    expect(mandatoryNativeClaims(skill)).toEqual([]);
+    expectOnlyCanonicalNativeIdRule(skill, "model-debate");
     expect(skill).toContain(
       "Address every native `hub send` to the bound exact opponent runtime agent ID",
     );

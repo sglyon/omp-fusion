@@ -4,6 +4,18 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dir, "..");
+const canonicalNativeIdRule =
+  "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
+const nativeIdMention =
+  /native[^a-z0-9]*(?:replyto|message[^a-z0-9]*id)/i;
+
+function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
+  expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
+  expect(document.replace(canonicalNativeIdRule, ""), label).not.toMatch(
+    nativeIdMention,
+  );
+}
+
 const expectedNames = [
   "omp-fusion-architect",
   "omp-fusion-builder",
@@ -729,67 +741,17 @@ MSG <logical-message-id>
 IN_REPLY_TO <logical-message-id-or-none>
 TO <exact-agent-id>
 <payload>`;
-    const supplementalNativeRule =
-      "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
-    const mandatoryNativeClaims = (body: string) =>
-      body.split(/[.!?;\n]+/).filter(clause => {
-        const normalized = clause
-          .replaceAll("`", "")
-          .replace(/[_-]+/g, " ")
-          .replace(/\s+/g, " ")
-          .toLowerCase();
-        const namesNativeId = /\bnative (?:replyto|message id)\b/.test(normalized);
-        const makesMandatory =
-          /\b(?:authoritative|authority|required|requires?|mandatory|must|exact(?:ly)? match|barrier)\b/.test(
-            normalized,
-          );
-        const prohibitsAbsence =
-          /\b(?:(?:must|should|may|can) (?:not|never) be|(?:is|are) (?:not|never)) (?:omitted|missing|absent|optional)\b/.test(
-            normalized,
-          );
-        const negatesMandate =
-          /\b(?:supplemental only|non authoritative)\b/.test(normalized) ||
-          /\bnever\b.*\b(?:require|treat)\b/.test(normalized) ||
-          /\b(?:(?:must|should|may|can) not be|(?:is|are) not) (?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
-            normalized,
-          ) ||
-          /\bno native (?:replyto|message id) (?:is |are )?(?:required|mandatory|authoritative|an? authority|a barrier)\b/.test(
-            normalized,
-          );
-        return (
-          namesNativeId &&
-          (prohibitsAbsence || (makesMandatory && !negatesMandate))
-        );
-      });
-    const nativeClaimCases = [
-      ["Native replyTo is required.", true],
-      ["Native replyTo must not be omitted.", true],
-      ["Native message ID must not be missing.", true],
-      ["Native replyTo must not be absent.", true],
-      ["Native message ID is not optional.", true],
-      ["Native replyTo must not be required.", false],
-      ["Native message ID must not be authoritative.", false],
-      ["Never require a native message ID.", false],
-      ["Native replyTo is optional.", false],
-      ["Native replyTo is supplemental only.", false],
-    ] as const;
-
-    for (const [claim, prohibited] of nativeClaimCases) {
-      expect(mandatoryNativeClaims(claim), claim).toHaveLength(prohibited ? 1 : 0);
-    }
 
 
     for (const name of boardNames) {
       const body = byName.get(name)?.body ?? "";
       expect(body, name).toContain(boardEnvelope);
-      expect(body, name).toContain(supplementalNativeRule);
-      expect(mandatoryNativeClaims(body), name).toEqual([]);
+      expectOnlyCanonicalNativeIdRule(body, name);
     }
     for (const name of debateNames) {
       const body = byName.get(name)?.body ?? "";
       expect(body, name).toContain(debateEnvelope);
-      expect(body, name).toContain(supplementalNativeRule);
-      expect(mandatoryNativeClaims(body), name).toEqual([]);
+      expectOnlyCanonicalNativeIdRule(body, name);
     }
 
     for (const name of boardNames.slice(1)) {
