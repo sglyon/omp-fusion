@@ -304,3 +304,59 @@ bun test tests/package-contract.test.ts tests/workflow-contract.test.ts
 0 fail
 883 expect() calls
 ```
+
+### Final current-adapter acceptance reruns
+
+The earlier successful boardroom sessions predated the final EOF-tight command adapter and are retained above as defect-discovery history, not final acceptance evidence. The following reruns used the current adapter, offline source-order additive names, current failure schemas, persistent sessions, and GPT-only project overrides.
+
+#### Current built-in boardroom
+
+- Invocation: `/boardroom Should the smoke project use a weekly architecture review?`
+- Session: `~/.omp/agent/sessions/-tmp-omp-fusion-smoke-project/2026-07-22T21-37-01-378Z_019f8bc2-b5c2-7000-af6b-522115db5138`
+- Exit: `0`
+- Exact rendered topic: `Should the smoke project use a weekly architecture review?`
+- Spawned artifacts: `BoardChair` plus exactly five built-in member records.
+- All five members completed; all six rounds settled; the rendered sections included Decision, Options, Consensus, Dissent, Concessions, Assumptions, Risks, Unresolved questions, Next actions, and Protocol record.
+- Two seats received READY_REQUEST before their Round 0 binding. Both violations were recorded; binding then completed and valid READY responses settled during the prescribed barrier/grace handling. No non-response or substituted seat occurred.
+
+#### Current additive boardroom
+
+- Invocation: `/boardroom --personas personas/valid.yml Should the smoke project adopt usage-based pricing?`
+- Session: `~/.omp/agent/sessions/-tmp-omp-fusion-smoke-project/2026-07-22T21-45-35-526Z_019f8bca-8e26-7000-b984-b2242bb3618e`
+- Exit: `0`
+- Exact rendered topic: `Should the smoke project adopt usage-based pricing?`
+- Spawned artifacts: `BoardChair`, five built-ins, `BoardPersona1`, and `BoardPersona2`; no hash or network computation.
+- Finance Lead and Adoption Lead remained additive, separately attributed seats. All seven members completed all six rounds.
+- Protocol violations: none. Non-responses: none.
+- The rendered sections included Decision, Options, Consensus, Dissent, Concessions, Assumptions, Risks, Unresolved questions, Next actions, and Protocol record.
+
+#### Final malformed configuration matrix
+
+Each invocation exited `0`, returned a concrete validation error, explicitly stated that no boardroom was spawned, and produced no participant artifact directory:
+
+- `personas/three.yml`: rejected because three entries exceed the one-or-two limit.
+- `/tmp/omp-fusion-smoke-project/personas/valid.yml`: rejected because absolute paths are forbidden.
+- `personas/../personas/valid.yml`: rejected because a `..` traversal segment is forbidden.
+
+#### Read-only evidence
+
+A direct grep across every participant transcript in both final successful boardroom session directories found zero `write`, `edit`, or `bash` tool executions. The participants exposed only the declared read-only operational tool lists plus OMP-injected coordination.
+
+### Final discovery diagnostics
+
+`omp plugin doctor --json` reported:
+
+- `plugins_directory`: `ok`
+- `node_modules`: `ok`
+- `plugin:@sglyon/omp-fusion`: `ok`, version `0.1.0`
+- unchanged optional `package_manifest` warning: `Not created yet`
+
+`omp plugin list --json` reported the linked and enabled `@sglyon/omp-fusion` package with exactly these five commands:
+
+- `commands/opinion.md`
+- `commands/fusion.md`
+- `commands/auto-validate.md`
+- `commands/boardroom.md`
+- `commands/debate.md`
+
+The package and workflow contracts validate exactly five skills and thirteen registered agents, including the two new workflow skills and eight new role agents.
