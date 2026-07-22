@@ -92,3 +92,27 @@ This report is included in that Task 5 commit. The final commit hash is reported
 
 - The impossible workflow is intentionally expensive: the successful three-verdict smoke took 366.42 seconds, and a high-thinking run exhausted its model deadline. The hard attempt bound behaved correctly, but live latency depends on selected agent models.
 - Automated `plugin-validator` and `skill-reviewer` launches could not start because their local runner had no default model selected. Structural/package contracts, the full Bun suite, manual self-review, and both live OMP smokes provide the recorded verification instead.
+
+## Accepted Review Fix: Vacuous Gate Rejection
+
+### RED
+
+- Added exact package-schema and workflow regressions before implementation.
+- `bun test tests/package-contract.test.ts tests/workflow-contract.test.ts` returned **30 pass, 6 fail**. The failures covered the absent schema bounds, unchanged-request extraction for both invocation forms, malformed/duplicate/empty/under-covering gate rejection, the pre-attempt blocked terminal, vacuous verifier false-green rejection, and the blocked-versus-incomplete distinction (`artifact://355`).
+
+### GREEN
+
+- `bun test tests/package-contract.test.ts` returned **4 pass, 0 fail, 53 expect() calls** (`artifact://358`).
+- `bun test tests/workflow-contract.test.ts` returned **32 pass, 0 fail, 230 expect() calls** (`artifact://362`).
+- `bun test` returned **36 pass, 0 fail, 283 expect() calls across 2 files** (`artifact://364`).
+
+### Contract Changes
+
+- `request` now comes from the invoking prompt: command arguments are unchanged for `/auto-validate`, and the full implementation request is unchanged for natural-language triggers. Empty input renders usage and stops before agent launch.
+- Gate-designer output now requires at least one criterion, nonempty required criterion strings, and a nonempty optional `command` when present.
+- Host normalization now rejects whitespace-only fields, duplicate IDs, zero retained criteria, unrelated criteria, and failure to cover every material stated or implied requirement. These failures stop before freeze, baseline, edits, or attempt 1 under `# BLOCKED — GATE DESIGN FAILED`, with concrete failures, exact tool failure when applicable, and an explicit no-edits statement.
+- The host may still remove unrelated criteria and map probes, but cannot invent missing product behavior or treat schema validity as coverage.
+- Verifier output now requires at least one criterion and evidence item, nonempty IDs, observations, blocker strings, and evidence strings.
+- A verdict is green only with exact frozen IDs, all criteria true, no blockers, nonblank observations, concrete evidence, and evidence attributable to every passed criterion. Semantically empty or uncited schema-valid verdicts become failed verdicts whose exact invalidity is recorded as an attempt blocker.
+- Pre-attempt gate-design `BLOCKED` is explicitly distinct from the three-attempt loop's third-failure `INCOMPLETE`.
+- Existing successful and three-failure live-smoke contracts remain unchanged; deterministic edge contracts were verified without repeating live smoke.

@@ -333,6 +333,17 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("Do not mutate repository state");
     expect(skill).toContain("Do not use custom runtime or subprocess orchestration");
   });
+  test("gate-build-verify preserves both invocation forms and stops on empty input", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("Set `request` to the implementation request supplied by the invoking prompt");
+    expect(skill).toContain("For `/auto-validate`, use the command arguments unchanged");
+    expect(skill).toContain("For a natural-language trigger, use the full user implementation request unchanged");
+    expect(skill).toContain("If `request` is empty or whitespace-only");
+    expect(skill).toContain("`/auto-validate <implementation request>`");
+    expect(skill).toContain("stop without launching an agent");
+  });
+
   test("auto-validate dispatches strict registered read-only gate roles", async () => {
     const skill = await text("skills/gate-build-verify/SKILL.md");
     const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
@@ -391,6 +402,34 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("Freeze the normalized criteria");
     expect(skill).toContain("never weaken, delete, replace, or reinterpret");
   });
+  test("auto-validate rejects malformed, duplicate, empty, and under-covering gates before work", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+    const validation = skill.indexOf("Validate the normalized gate");
+    const baseline = skill.indexOf("## 3. Run a safe baseline");
+
+    expect(validation).toBeGreaterThan(-1);
+    expect(baseline).toBeGreaterThan(validation);
+    expect(skill).toContain("`id`, `requirement`, `probe`, or `expected` is blank or whitespace-only");
+    expect(skill).toContain("`command`, when present, is blank or whitespace-only");
+    expect(skill).toContain("duplicate criterion IDs");
+    expect(skill).toContain("zero criteria remain");
+    expect(skill).toContain("does not cover every material requirement stated or implied by the user");
+    expect(skill).toContain("must not invent missing product behavior or silently continue");
+    expect(skill).toContain("`command` is optional");
+    expect(skill).not.toContain("and candidate `command`");
+  });
+
+  test("gate-design failures use the pre-attempt blocked terminal and perform no work", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("BLOCKED — GATE DESIGN FAILED");
+    expect(skill).toContain("concrete normalization, schema, and coverage failures");
+    expect(skill).toContain("exact tool-reported failure when applicable");
+    expect(skill).toContain("no edits were performed");
+    expect(skill).toContain("Do not run a baseline probe");
+    expect(skill).toContain("This is a pre-attempt `BLOCKED` state");
+  });
+
 
   test("auto-validate baselines safely and short-circuits an already complete request", async () => {
     const skill = await text("skills/gate-build-verify/SKILL.md");
@@ -421,6 +460,20 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("fresh read-only `omp-fusion-verifier`");
     expect(skill).toContain("Every output byte is retained verbatim");
   });
+  test("auto-validate rejects semantically vacuous verifier false-greens", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(skill).toContain("Before accepting a pass");
+    expect(skill).toContain("nonblank `observation` for every frozen criterion");
+    expect(skill).toContain("nonempty concrete `evidence`");
+    expect(skill).toContain("supports or cites every passed criterion by ID");
+    expect(skill).toContain("semantically empty or uncited verdict");
+    expect(skill).toContain("invalid failed verdict, never green");
+    expect(skill).toContain("exact invalidity as a blocker for that attempt");
+    expect(skill).toContain("no blockers remain");
+    expect(skill).toContain("no missing, duplicate, or unknown IDs");
+  });
+
 
   test("auto-validate enforces strict pass, restricted feedback, and exactly three attempts", async () => {
     const skill = await text("skills/gate-build-verify/SKILL.md");
@@ -435,6 +488,8 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("No fourth attempt");
     expect(skill).toContain("For every failed verdict before attempt 3, begin the next numbered attempt");
     expect(skill).toContain("An `INCOMPLETE` result is forbidden before the third failed verdict");
+    expect(skill).toContain("The early-`INCOMPLETE` prohibition applies only after implementation attempt 1 begins");
+    expect(skill).toContain("pre-attempt `BLOCKED` gate-design failure is distinct");
     expect(skill).toContain("criteria remain unchanged");
   });
 

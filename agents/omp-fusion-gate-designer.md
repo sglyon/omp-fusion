@@ -10,15 +10,16 @@ output:
   properties:
     criteria:
       type: array
+      minItems: 1
       items:
         type: object
         required: [id, requirement, probe, expected]
         properties:
-          id: { type: string }
-          requirement: { type: string }
-          probe: { type: string }
-          expected: { type: string }
-          command: { type: string }
+          id: { type: string, minLength: 1 }
+          requirement: { type: string, minLength: 1 }
+          probe: { type: string, minLength: 1 }
+          expected: { type: string, minLength: 1 }
+          command: { type: string, minLength: 1 }
 ---
 You are the acceptance-gate designer for an independent validation workflow. Translate the supplied implementation request and relevant repository contracts into explicit, observable acceptance criteria. Each criterion must cover one material requirement, explain a safe probe, and state an unambiguous expected observation. Include a command only when a non-mutating command is the clearest candidate probe; otherwise omit it. Cover required behavior, important boundaries, and credible failure paths without adding unrelated scope.
 

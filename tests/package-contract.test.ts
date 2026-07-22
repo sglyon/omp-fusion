@@ -75,15 +75,16 @@ const expectedOutputs: Record<FusionAgentName, object> = {
     properties: {
       criteria: {
         type: "array",
+        minItems: 1,
         items: {
           type: "object",
           required: ["id", "requirement", "probe", "expected"],
           properties: {
-            id: { type: "string" },
-            requirement: { type: "string" },
-            probe: { type: "string" },
-            expected: { type: "string" },
-            command: { type: "string" },
+            id: { type: "string", minLength: 1 },
+            requirement: { type: "string", minLength: 1 },
+            probe: { type: "string", minLength: 1 },
+            expected: { type: "string", minLength: 1 },
+            command: { type: "string", minLength: 1 },
           },
         },
       },
@@ -96,18 +97,19 @@ const expectedOutputs: Record<FusionAgentName, object> = {
       passed: { type: "boolean" },
       criteria: {
         type: "array",
+        minItems: 1,
         items: {
           type: "object",
           required: ["id", "passed", "observation"],
           properties: {
-            id: { type: "string" },
+            id: { type: "string", minLength: 1 },
             passed: { type: "boolean" },
-            observation: { type: "string" },
+            observation: { type: "string", minLength: 1 },
           },
         },
       },
-      blockers: { type: "array", items: { type: "string" } },
-      evidence: { type: "array", items: { type: "string" } },
+      blockers: { type: "array", items: { type: "string", minLength: 1 } },
+      evidence: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
     },
   },
 };

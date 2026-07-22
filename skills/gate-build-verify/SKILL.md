@@ -9,11 +9,11 @@ Build only against an acceptance gate declared before editing, keep the active h
 
 ## Input and roles
 
-Treat the text following `/auto-validate` as `request` and preserve it unchanged. If it is empty or whitespace-only, stop and return exactly:
+Set `request` to the implementation request supplied by the invoking prompt and preserve it unchanged. For `/auto-validate`, use the command arguments unchanged. For a natural-language trigger, use the full user implementation request unchanged. If `request` is empty or whitespace-only, return exactly:
 
 `/auto-validate <implementation request>`
 
-Do not launch an agent for an empty request.
+Then stop without launching an agent.
 
 Use only the registered `omp-fusion-gate-designer` and `omp-fusion-verifier` roles. Both are fresh read-only tasks. Use each registered agent's declared output schema as the single schema source; never supply or duplicate a per-item schema. Gate designer and verifier cannot write. Never let the gate designer or verifier write, implement, run commands, or delegate. The active host is the sole writer. No implementation child may be spawned or used.
 
@@ -34,7 +34,7 @@ tasks:
 
 Do not edit before the task has settled successfully. A task may return a settled success or failure inline, or it may return a spawn acknowledgement. A spawn acknowledgement is not a result. Retain its job ID and settle through native wait/delivery until its `async-result` arrives. Never issue a second `task` call to poll, retry, or check settlement for the same gate-design task.
 
-A failed or schema-invalid gate-design result halts the workflow without editing. A successful result must identify each proposed criterion with `id`, `requirement`, `probe`, `expected`, and candidate `command`. The registered schema permits `command` to be absent; before editing, normalization must fill it with a concrete safe repository command or classify the criterion as a direct observation or unavailable probe.
+A failed or schema-invalid gate-design result enters the gate-design failure procedure in section 2 without editing. A successful result proposes one or more criteria. Each criterion requires `id`, `requirement`, `probe`, and `expected`; `command` is optional. When `command` is present, it is only a candidate non-mutating repository command. During normalization, map each criterion to a concrete safe repository command, direct observation, or explicitly unavailable probe.
 
 ## 2. Normalize and freeze the gate
 
@@ -43,10 +43,24 @@ The host normalizes scope; it does not redesign acceptance:
 1. Retain only criteria stated or implied by the user. Remove every unrelated criterion.
 2. Preserve each retained `id`, `requirement`, `probe`, and `expected` without making the expected result easier.
 3. Map every retained criterion to a concrete safe repository command or direct observation. Record an unavailable probe explicitly when neither is safe.
-4. Reject duplicate IDs and criteria that cannot be connected to the request.
-5. Freeze the normalized criteria before any edit.
+4. Check the retained criteria against the original unchanged request, including its material implied requirements.
 
-The frozen criteria are the acceptance contract for the entire run. On every later attempt and verifier handoff, criteria remain unchanged; the host must never weaken, delete, replace, or reinterpret a retained criterion to obtain green.
+Validate the normalized gate after the designer settles and normalization completes, before freezing it. Reject the gate before baseline or edits when any of these conditions holds:
+
+- `id`, `requirement`, `probe`, or `expected` is blank or whitespace-only;
+- `command`, when present, is blank or whitespace-only;
+- there are duplicate criterion IDs;
+- zero criteria remain after normalization;
+- any criterion is unrelated to the request; or
+- the retained gate does not cover every material requirement stated or implied by the user.
+
+The host may remove unrelated criteria and map probes, but must not invent missing product behavior or silently continue past an empty, malformed, duplicate, or under-covering gate. Schema validity alone does not establish coverage.
+
+For any gate-designer task failure, schema failure, normalization failure, or coverage failure, halt with the exact terminal heading `# BLOCKED — GATE DESIGN FAILED`. Under it, report concrete normalization, schema, and coverage failures; include the exact tool-reported failure when applicable; and state explicitly that no edits were performed. Do not run a baseline probe, make an edit, freeze the gate, or begin implementation attempt 1.
+
+This is a pre-attempt `BLOCKED` state, not an attempt-loop `INCOMPLETE` result.
+
+Proceed if and only if validation succeeds. Freeze the normalized criteria before any edit. The frozen criteria are the acceptance contract for the entire run. On every later attempt and verifier handoff, criteria remain unchanged; the host must never weaken, delete, replace, or reinterpret a retained criterion to obtain green.
 
 ## 3. Run a safe baseline
 
@@ -88,15 +102,17 @@ tasks:
     schemaMode: "strict"
 ```
 
-Use the verifier's declared output schema as the single schema source. Accept a settled success or failure inline. A verifier spawn acknowledgement is not a result: retain its job ID and settle it through native wait/delivery until the matching `async-result` arrives. Never issue a second `task` call to poll, retry, or check settlement for that verdict. A failed or schema-invalid verifier task is a failed verdict with the tool-reported failure as its blocker.
+Use the verifier's declared output schema as the single schema source. Accept a settled success or failure inline. A verifier spawn acknowledgement is not a result: retain its job ID and settle it through native wait/delivery until the matching `async-result` arrives. Never issue a second `task` call to poll, retry, or check settlement for that verdict. A failed or schema-invalid verifier task is a failed verdict with the exact tool-reported failure as its blocker.
 
 ## 7. Decide or correct
 
-Pass only when `passed` is `true` and every criterion result has `passed: true`. The verifier must return exactly one result for every frozen criterion ID, with no missing, duplicate, or unknown IDs. Any mismatch, blocker, false criterion, failed task, or schema-invalid result is failure even if `passed` is `true`.
+Before accepting a pass, validate the verdict structurally and semantically. Require exactly one result for every frozen criterion ID, with no missing, duplicate, or unknown IDs; a nonblank `observation` for every frozen criterion; nonempty concrete `evidence`; and evidence that supports or cites every passed criterion by ID. Evidence is concrete only when it identifies the observed command, output, artifact, or direct observation and connects it to the criterion's expected result. Whitespace, generic assurances, and evidence that cannot be attributed to a criterion do not qualify.
 
-After a failed verdict, feed into the next host attempt only `blockers` and observations for criteria whose `passed` value is `false`. Do not feed successful observations, general verifier prose, new criteria, or host-authored diagnosis into correction. The original request and frozen criteria remain unchanged. The host may use repository evidence to implement the minimal correction, but verifier feedback is limited to those failed fields.
+Pass only when `passed` is `true` and every criterion result has `passed: true`. More precisely, pass if and only if top-level `passed` is `true`, every frozen criterion result has `passed: true`, no blockers remain, the IDs match exactly, and all observation and evidence checks above succeed. A mismatch, blocker, false criterion, failed task, schema-invalid result, semantically empty or uncited verdict, or unsupported passed criterion is an invalid failed verdict, never green. Record the exact invalidity as a blocker for that attempt.
 
-There is a maximum of three implementation attempts total. Attempts are numbered 1, 2, and 3; each includes one host build attempt, exercise, narrow verification, and one fresh verdict. A passing verdict stops immediately. For every failed verdict before attempt 3, begin the next numbered attempt even when no safe correction exists, the evidence is unchanged, or the verifier returned an internally inconsistent pass. An `INCOMPLETE` result is forbidden before the third failed verdict. After the third failed verdict, halt and render an explicit `INCOMPLETE` verdict with the unchanged criteria, latest verifier blockers, failed criterion observations, and latest verbatim evidence. No fourth attempt, verifier call, retry, fallback, or relabeling as complete is permitted.
+After a failed verdict, feed into the next host attempt only `blockers` and observations for criteria whose `passed` value is `false`. Do not feed successful observations, general verifier prose, new criteria, or host-authored diagnosis into correction. The original request and frozen criteria remain unchanged. The host may use repository evidence to implement the minimal correction, but verifier feedback is limited to those failed fields. Host-recorded verdict invalidities count as blockers and do not authorize new criteria or weakened acceptance.
+
+There is a maximum of three implementation attempts total. Attempts are numbered 1, 2, and 3; each includes one host build attempt, exercise, narrow verification, and one fresh verdict. A passing verdict stops immediately. For every failed verdict before attempt 3, begin the next numbered attempt even when no safe correction exists, the evidence is unchanged, or the verifier returned an internally inconsistent pass. An `INCOMPLETE` result is forbidden before the third failed verdict within the implementation-attempt loop. The early-`INCOMPLETE` prohibition applies only after implementation attempt 1 begins; a pre-attempt `BLOCKED` gate-design failure is distinct. After the third failed verdict, halt and render an explicit `INCOMPLETE` verdict with the unchanged criteria, latest verifier blockers, failed criterion observations, and latest verbatim evidence. No fourth attempt, verifier call, retry, fallback, or relabeling as complete is permitted.
 
 ## Safety invariants
 
