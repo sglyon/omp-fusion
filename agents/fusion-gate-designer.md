@@ -1,7 +1,7 @@
 ---
 name: fusion-gate-designer
 description: Translate an implementation request into explicit observable acceptance criteria and candidate safe probes without implementing the change.
-tools: read, grep, glob, lsp
+tools: read, grep, glob
 model: anthropic/claude-fable-5
 thinking-level: high
 output:

@@ -1,7 +1,7 @@
 ---
 name: fusion-architect
 description: Inspect architecture, constraints, failure modes, and long-horizon tradeoffs for a proposed change without implementing it.
-tools: read, grep, glob, lsp
+tools: read, grep, glob
 model: anthropic/claude-fable-5
 thinking-level: high
 output:
