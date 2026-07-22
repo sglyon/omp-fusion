@@ -10,6 +10,14 @@ const expectedNames = [
   "omp-fusion-gate-designer",
   "omp-fusion-synthesizer",
   "omp-fusion-verifier",
+  "omp-fusion-board-chair",
+  "omp-fusion-board-member-fable",
+  "omp-fusion-board-member-sol",
+  "omp-fusion-board-member-opus",
+  "omp-fusion-debate-moderator",
+  "omp-fusion-debate-advocate-fable",
+  "omp-fusion-debate-advocate-sol",
+  "omp-fusion-debate-judge",
 ] as const;
 type FusionAgentName = (typeof expectedNames)[number];
 
@@ -19,6 +27,46 @@ const expectedTools: Record<FusionAgentName, string[]> = {
   "omp-fusion-gate-designer": ["read", "grep", "glob"],
   "omp-fusion-synthesizer": ["read"],
   "omp-fusion-verifier": ["read", "grep", "glob"],
+  "omp-fusion-board-chair": ["read", "grep", "glob"],
+  "omp-fusion-board-member-fable": ["read", "grep", "glob"],
+  "omp-fusion-board-member-sol": ["read", "grep", "glob"],
+  "omp-fusion-board-member-opus": ["read", "grep", "glob"],
+  "omp-fusion-debate-moderator": ["read", "grep", "glob"],
+  "omp-fusion-debate-advocate-fable": ["read", "grep", "glob"],
+  "omp-fusion-debate-advocate-sol": ["read", "grep", "glob"],
+  "omp-fusion-debate-judge": ["read", "grep", "glob"],
+};
+
+const expectedModels: Record<FusionAgentName, string> = {
+  "omp-fusion-architect": "anthropic/claude-fable-5",
+  "omp-fusion-builder": "openai-codex/gpt-5.6-sol",
+  "omp-fusion-gate-designer": "anthropic/claude-fable-5",
+  "omp-fusion-synthesizer": "anthropic/claude-fable-5",
+  "omp-fusion-verifier": "anthropic/claude-opus-4-8",
+  "omp-fusion-board-chair": "anthropic/claude-opus-4-8",
+  "omp-fusion-board-member-fable": "anthropic/claude-fable-5",
+  "omp-fusion-board-member-sol": "openai-codex/gpt-5.6-sol",
+  "omp-fusion-board-member-opus": "anthropic/claude-opus-4-8",
+  "omp-fusion-debate-moderator": "anthropic/claude-opus-4-8",
+  "omp-fusion-debate-advocate-fable": "anthropic/claude-fable-5",
+  "omp-fusion-debate-advocate-sol": "openai-codex/gpt-5.6-sol",
+  "omp-fusion-debate-judge": "anthropic/claude-opus-4-8",
+};
+
+const expectedThinkingLevels: Record<FusionAgentName, string> = {
+  "omp-fusion-architect": "high",
+  "omp-fusion-builder": "medium",
+  "omp-fusion-gate-designer": "high",
+  "omp-fusion-synthesizer": "high",
+  "omp-fusion-verifier": "medium",
+  "omp-fusion-board-chair": "high",
+  "omp-fusion-board-member-fable": "high",
+  "omp-fusion-board-member-sol": "medium",
+  "omp-fusion-board-member-opus": "high",
+  "omp-fusion-debate-moderator": "high",
+  "omp-fusion-debate-advocate-fable": "high",
+  "omp-fusion-debate-advocate-sol": "medium",
+  "omp-fusion-debate-judge": "high",
 };
 
 const opinionOutput = {
@@ -40,6 +88,488 @@ const opinionOutput = {
     },
     risks: { type: "array", items: { type: "string" } },
     confidence: { type: "string", enum: ["high", "medium", "low"] },
+  },
+};
+
+const evidenceItem = {
+  type: "object",
+  required: ["source", "claim"],
+  properties: {
+    source: { type: "string", minLength: 1 },
+    claim: { type: "string", minLength: 1 },
+  },
+};
+
+const boardMemberReport = {
+  type: "object",
+  required: [
+    "persona_id",
+    "persona_name",
+    "model_role",
+    "status",
+    "opening",
+    "challenges",
+    "answers",
+    "recommendation",
+    "concessions",
+    "unresolved_objections",
+    "evidence",
+    "confidence",
+  ],
+  properties: {
+    persona_id: { type: "string", minLength: 1 },
+    persona_name: { type: "string", minLength: 1 },
+    model_role: { type: "string", enum: ["fable", "sol", "opus"] },
+    status: { type: "string", enum: ["completed", "timed_out", "failed"] },
+    opening: { type: "string", minLength: 1 },
+    challenges: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "challenge"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          challenge: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    answers: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "answer"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          answer: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    recommendation: {
+      type: "object",
+      required: ["decision", "rationale", "sensitivity"],
+      properties: {
+        decision: { type: "string", minLength: 1 },
+        rationale: { type: "string", minLength: 1 },
+        sensitivity: { type: "string", minLength: 1 },
+      },
+    },
+    concessions: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["claim", "effect"],
+        properties: {
+          claim: { type: "string", minLength: 1 },
+          effect: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    unresolved_objections: { type: "array", items: { type: "string", minLength: 1 } },
+    evidence: { type: "array", minItems: 1, items: evidenceItem },
+    confidence: { type: "string", enum: ["high", "medium", "low"] },
+  },
+};
+
+const decisionRecord = {
+  type: "object",
+  required: [
+    "topic",
+    "room_id",
+    "participants",
+    "options",
+    "consensus",
+    "dissent",
+    "concessions",
+    "assumptions",
+    "risks",
+    "unresolved_questions",
+    "recommendation",
+    "next_actions",
+    "protocol_violations",
+    "non_responses",
+  ],
+  properties: {
+    topic: { type: "string", minLength: 1 },
+    room_id: { type: "string", minLength: 1 },
+    participants: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["id", "persona", "model_role", "status"],
+        properties: {
+          id: { type: "string", minLength: 1 },
+          persona: { type: "string", minLength: 1 },
+          model_role: { type: "string", enum: ["fable", "sol", "opus"] },
+          status: { type: "string", enum: ["completed", "timed_out", "failed"] },
+        },
+      },
+    },
+    options: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["option", "supporters", "objections", "evidence"],
+        properties: {
+          option: { type: "string", minLength: 1 },
+          supporters: { type: "array", items: { type: "string", minLength: 1 } },
+          objections: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["participant", "claim"],
+              properties: {
+                participant: { type: "string", minLength: 1 },
+                claim: { type: "string", minLength: 1 },
+              },
+            },
+          },
+          evidence: { type: "array", items: evidenceItem },
+        },
+      },
+    },
+    consensus: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["claim", "supporters", "confidence"],
+        properties: {
+          claim: { type: "string", minLength: 1 },
+          supporters: {
+            type: "array",
+            minItems: 2,
+            items: { type: "string", minLength: 1 },
+          },
+          confidence: { type: "string", enum: ["high", "medium", "low"] },
+        },
+      },
+    },
+    dissent: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "claim", "reason", "evidence"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          claim: { type: "string", minLength: 1 },
+          reason: { type: "string", minLength: 1 },
+          evidence: { type: "array", items: evidenceItem },
+        },
+      },
+    },
+    concessions: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "concession", "effect"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          concession: { type: "string", minLength: 1 },
+          effect: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    assumptions: { type: "array", items: { type: "string", minLength: 1 } },
+    risks: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["risk", "owner", "mitigation", "reversibility"],
+        properties: {
+          risk: { type: "string", minLength: 1 },
+          owner: { type: "string", minLength: 1 },
+          mitigation: { type: "string", minLength: 1 },
+          reversibility: {
+            type: "string",
+            enum: ["reversible", "partially_reversible", "irreversible"],
+          },
+        },
+      },
+    },
+    unresolved_questions: { type: "array", items: { type: "string", minLength: 1 } },
+    recommendation: {
+      type: "object",
+      required: ["decision", "rationale", "confidence", "sensitivity"],
+      properties: {
+        decision: { type: "string", minLength: 1 },
+        rationale: { type: "string", minLength: 1 },
+        confidence: { type: "string", enum: ["high", "medium", "low"] },
+        sensitivity: { type: "string", minLength: 1 },
+      },
+    },
+    next_actions: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["action", "owner", "dependency"],
+        properties: {
+          action: { type: "string", minLength: 1 },
+          owner: { type: "string", minLength: 1 },
+          dependency: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    protocol_violations: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "violation"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          violation: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    non_responses: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "round", "message_type"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          round: { type: "integer", minimum: 1 },
+          message_type: { type: "string", minLength: 1 },
+        },
+      },
+    },
+  },
+};
+
+const motionFrame = {
+  type: "object",
+  required: ["motion", "criteria", "scope_exclusions"],
+  properties: {
+    motion: { type: "string", minLength: 1 },
+    criteria: {
+      type: "array",
+      minItems: 1,
+      items: { type: "string", minLength: 1 },
+    },
+    scope_exclusions: {
+      type: "array",
+      items: { type: "string", minLength: 1 },
+    },
+  },
+};
+
+const debateAdvocateRecord = {
+  type: "object",
+  required: [
+    "debate_id",
+    "side",
+    "model_role",
+    "opening",
+    "questions",
+    "answers",
+    "rebuttal",
+    "concessions",
+    "closing",
+    "evidence",
+    "protocol_failures",
+  ],
+  properties: {
+    debate_id: { type: "string", minLength: 1 },
+    side: { type: "string", enum: ["affirmative", "negative"] },
+    model_role: { type: "string", enum: ["fable", "sol"] },
+    opening: { type: "string", minLength: 1 },
+    questions: {
+      type: "array",
+      minItems: 2,
+      maxItems: 2,
+      items: {
+        type: "object",
+        required: ["question_id", "recipient", "question"],
+        properties: {
+          question_id: { type: "string", minLength: 1 },
+          recipient: { type: "string", minLength: 1 },
+          question: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    answers: {
+      type: "array",
+      minItems: 2,
+      maxItems: 2,
+      items: {
+        type: "object",
+        required: ["question_id", "questioner", "answer"],
+        properties: {
+          question_id: { type: "string", minLength: 1 },
+          questioner: { type: "string", minLength: 1 },
+          answer: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    rebuttal: { type: "string", minLength: 1 },
+    concessions: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["claim", "effect"],
+        properties: {
+          claim: { type: "string", minLength: 1 },
+          effect: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    closing: { type: "string", minLength: 1 },
+    evidence: { type: "array", minItems: 1, items: evidenceItem },
+    protocol_failures: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["participant", "failure"],
+        properties: {
+          participant: { type: "string", minLength: 1 },
+          failure: { type: "string", minLength: 1 },
+        },
+      },
+    },
+  },
+};
+
+const debateVerdict = {
+  type: "object",
+  required: [
+    "motion",
+    "mode",
+    "criteria",
+    "assignments",
+    "strongest_affirmative",
+    "strongest_negative",
+    "concessions",
+    "evidence_conflicts",
+    "unresolved_disputes",
+    "protocol_failures",
+    "verdict",
+    "model_position_effects",
+  ],
+  properties: {
+    motion: { type: "string", minLength: 1 },
+    mode: { type: "string", enum: ["quick", "rigorous"] },
+    criteria: {
+      type: "array",
+      minItems: 1,
+      items: { type: "string", minLength: 1 },
+    },
+    assignments: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["debate_id", "affirmative_model", "negative_model"],
+        properties: {
+          debate_id: { type: "string", minLength: 1 },
+          affirmative_model: { type: "string", enum: ["fable", "sol"] },
+          negative_model: { type: "string", enum: ["fable", "sol"] },
+        },
+      },
+    },
+    strongest_affirmative: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["debate_id", "model_role", "claim", "evidence"],
+        properties: {
+          debate_id: { type: "string", minLength: 1 },
+          model_role: { type: "string", enum: ["fable", "sol"] },
+          claim: { type: "string", minLength: 1 },
+          evidence: { type: "array", minItems: 1, items: evidenceItem },
+        },
+      },
+    },
+    strongest_negative: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["debate_id", "model_role", "claim", "evidence"],
+        properties: {
+          debate_id: { type: "string", minLength: 1 },
+          model_role: { type: "string", enum: ["fable", "sol"] },
+          claim: { type: "string", minLength: 1 },
+          evidence: { type: "array", minItems: 1, items: evidenceItem },
+        },
+      },
+    },
+    concessions: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        required: ["side", "model_role", "claim", "effect"],
+        properties: {
+          side: { type: "string", enum: ["affirmative", "negative"] },
+          model_role: { type: "string", enum: ["fable", "sol"] },
+          claim: { type: "string", minLength: 1 },
+          effect: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    evidence_conflicts: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["claim", "affirmative_model", "negative_model", "conflict"],
+        properties: {
+          claim: { type: "string", minLength: 1 },
+          affirmative_model: { type: "string", enum: ["fable", "sol"] },
+          negative_model: { type: "string", enum: ["fable", "sol"] },
+          conflict: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    unresolved_disputes: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["claim", "affirmative_position", "negative_position"],
+        properties: {
+          claim: { type: "string", minLength: 1 },
+          affirmative_position: { type: "string", minLength: 1 },
+          negative_position: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    protocol_failures: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["debate_id", "model_role", "failure"],
+        properties: {
+          debate_id: { type: "string", minLength: 1 },
+          model_role: { type: "string", enum: ["fable", "sol"] },
+          failure: { type: "string", minLength: 1 },
+        },
+      },
+    },
+    verdict: {
+      type: "object",
+      required: ["decision", "rationale", "confidence", "sensitivity"],
+      properties: {
+        decision: { type: "string", enum: ["affirmative", "negative", "draw"] },
+        rationale: { type: "string", minLength: 1 },
+        confidence: { type: "string", enum: ["high", "medium", "low"] },
+        sensitivity: { type: "string", minLength: 1 },
+      },
+    },
+    model_position_effects: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["model_role", "position", "effect", "evidence"],
+        properties: {
+          model_role: { type: "string", enum: ["fable", "sol"] },
+          position: { type: "string", enum: ["affirmative", "negative"] },
+          effect: { type: "string", minLength: 1 },
+          evidence: { type: "array", minItems: 1, items: evidenceItem },
+        },
+      },
+    },
   },
 };
 
@@ -112,6 +642,14 @@ const expectedOutputs: Record<FusionAgentName, object> = {
       evidence: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
     },
   },
+  "omp-fusion-board-chair": decisionRecord,
+  "omp-fusion-board-member-fable": boardMemberReport,
+  "omp-fusion-board-member-sol": boardMemberReport,
+  "omp-fusion-board-member-opus": boardMemberReport,
+  "omp-fusion-debate-moderator": motionFrame,
+  "omp-fusion-debate-advocate-fable": debateAdvocateRecord,
+  "omp-fusion-debate-advocate-sol": debateAdvocateRecord,
+  "omp-fusion-debate-judge": debateVerdict,
 };
 
 async function agentDocs() {
@@ -130,12 +668,12 @@ function tools(frontmatter: Record<string, unknown>) {
 }
 
 describe("fusion agents", () => {
-  test("contain exactly the five named agent documents", async () => {
+  test("contain exactly the thirteen named agent documents", async () => {
     const docs = await agentDocs();
     const names = docs.map(doc => doc.frontmatter.name);
 
-    expect(docs).toHaveLength(5);
-    expect(new Set(names).size).toBe(5);
+    expect(docs).toHaveLength(13);
+    expect(new Set(names).size).toBe(13);
     expect([...names].sort()).toEqual([...expectedNames].sort());
     for (const doc of docs) {
       expect(doc.frontmatter.name, doc.file).toBe(path.parse(doc.file).name);
@@ -145,29 +683,51 @@ describe("fusion agents", () => {
   test("pin the intended models and thinking levels", async () => {
     const docs = await agentDocs();
     const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
-    expect(byName.get("omp-fusion-architect")?.frontmatter.model).toBe("anthropic/claude-fable-5");
-    expect(byName.get("omp-fusion-builder")?.frontmatter.model).toBe("openai-codex/gpt-5.6-sol");
-    expect(byName.get("omp-fusion-synthesizer")?.frontmatter.model).toBe("anthropic/claude-fable-5");
-    expect(byName.get("omp-fusion-gate-designer")?.frontmatter.model).toBe("anthropic/claude-fable-5");
-    expect(byName.get("omp-fusion-verifier")?.frontmatter.model).toBe("anthropic/claude-opus-4-8");
-    expect(byName.get("omp-fusion-architect")?.frontmatter["thinking-level"]).toBe("high");
-    expect(byName.get("omp-fusion-builder")?.frontmatter["thinking-level"]).toBe("medium");
-    expect(byName.get("omp-fusion-synthesizer")?.frontmatter["thinking-level"]).toBe("high");
-    expect(byName.get("omp-fusion-gate-designer")?.frontmatter["thinking-level"]).toBe("high");
-    expect(byName.get("omp-fusion-verifier")?.frontmatter["thinking-level"]).toBe("medium");
+    for (const name of expectedNames) {
+      expect(byName.get(name)?.frontmatter.model, name).toBe(expectedModels[name]);
+      expect(byName.get(name)?.frontmatter["thinking-level"], name).toBe(expectedThinkingLevels[name]);
+    }
   });
 
-  test("grant each role only its exact read-only tool set", async () => {
-    for (const doc of await agentDocs()) {
-      const name = doc.frontmatter.name as FusionAgentName;
-      expect(tools(doc.frontmatter), doc.file).toEqual(expectedTools[name]);
+  test("declare exact read-only tools while OMP injects hub coordination separately", async () => {
+    const docs = await agentDocs();
+    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    for (const name of expectedNames) {
+      const doc = byName.get(name);
+      expect(doc, name).toBeDefined();
+      expect(tools(doc!.frontmatter), doc!.file).toEqual(expectedTools[name]);
     }
   });
 
   test("declare each role's complete structured output contract", async () => {
-    for (const doc of await agentDocs()) {
-      const name = doc.frontmatter.name as FusionAgentName;
-      expect(doc.frontmatter.output, doc.file).toEqual(expectedOutputs[name]);
+    const docs = await agentDocs();
+    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    for (const name of expectedNames) {
+      const doc = byName.get(name);
+      expect(doc, name).toBeDefined();
+      expect(doc!.frontmatter.output, doc!.file).toEqual(expectedOutputs[name]);
     }
+  });
+});
+
+describe("package manifest", () => {
+  test("registers exactly the five intended commands", async () => {
+    const manifest = await Bun.file(path.join(root, "package.json")).json();
+
+    expect(manifest.omp.commands).toEqual([
+      "commands/opinion.md",
+      "commands/fusion.md",
+      "commands/auto-validate.md",
+      "commands/boardroom.md",
+      "commands/debate.md",
+    ]);
+  });
+
+  test("describes the complete workflow surface", async () => {
+    const manifest = await Bun.file(path.join(root, "package.json")).json();
+
+    expect(manifest.omp.description).toBe(
+      "Native multi-model opinion, fusion, boardroom, debate, and independent validation workflows for Oh My Pi.",
+    );
   });
 });
