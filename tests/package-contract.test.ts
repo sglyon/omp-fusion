@@ -732,7 +732,7 @@ describe("fusion agents", () => {
     expect(chair).toContain("terminate the entire room");
     expect(chair).toContain("before Round 2");
     expect(chair).toContain(
-      "The reminder-and-continue path applies only to barriers after readiness; any readiness failure terminates the room.",
+      "For an overdue expected valid message, wait 120 seconds, send exactly one reminder to that peer, then allow 30 seconds of grace; after grace, a readiness failure terminates the room, and for barriers after readiness record the non-response with participant, round, and message type and continue without inventing content.",
     );
   });
 
