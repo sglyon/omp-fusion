@@ -192,7 +192,7 @@ Observed evidence from the complete 4,331-event JSON trace:
 - Every synthesizer `rejected` item now has the exact required shape `{ source, claim, reason }`; `source` is a string enum of `architect | builder | both`.
 - The synthesizer prompt assigns `architect` when only the architect supplied the rejected claim, `builder` when only the builder supplied it, and `both` when both supplied it. Successful rendering retains that value as `[<source>] <claim> — <reason>`.
 - An actual failed or invalid strict synthesis task renders `SYNTHESIS — claude-fable-5`, the exact tool-reported failure, the intact Architect report, then the intact Builder report.
-- A schema-valid settled synthesis that violates the attribution postcondition renders the same synthesis heading, literal `INVALID SYNTHESIS — attribution postcondition violated`, then one concrete evidence bullet per missing or misattributed claim, followed by the two intact reports. Bullets use the stable claim identifier when available or the exact claim string otherwise, prefix the expected source, remove only exact duplicates, and sort by expected source (`architect`, `builder`, `both`) then lexicographically.
+- A schema-valid settled synthesis that violates the attribution postcondition renders the same synthesis heading, literal `INVALID SYNTHESIS — attribution postcondition violated`, then deterministic evidence bullets followed by the two intact reports. Missing or misattributed claims use the expected `architect`, `builder`, or `both` source; consensus claims unsupported by one or both inputs use diagnostic-only source `unsupported` and the exact claim text. Bullets use a stable claim identifier when available or the exact claim string otherwise, remove only exact duplicates, and sort by category (`architect`, `builder`, `both`, `unsupported`) then lexicographically.
 - Neither synthesis-failure path retries, repairs, replaces the synthesizer, or authors a host synthesis.
 - Synthesizer metadata now states that the original request is supplied in the task while the architect and builder assessments are supplied in context.
 - Model-fusion metadata now naturally covers `/fusion`, comparing or reconciling Fable architecture with Sol execution analysis, fused perspectives, attributed synthesis, consensus/divergence decisions, dissent, and rejected claims.
@@ -305,3 +305,13 @@ bun test
 183 expect() calls
 Ran 23 tests across 2 files. [22.00ms]
 ```
+
+## Final-review Stage 1 schema-failure contract — 2026-07-22
+
+### RED
+
+Added the narrow source-contract assertion before editing the skill. The shared focused run, `bun test tests/workflow-contract.test.ts`, produced `30 pass`, `4 fail`, and `239 expect() calls`; the fusion failure was the absent explicit `fails or is schema-invalid` Stage 1 stop and same attributed failure-rendering rule.
+
+### GREEN
+
+After the declarative fix, `bun test tests/workflow-contract.test.ts` produced `34 pass`, `0 fail`, and `248 expect() calls`. `bun test` produced `38 pass`, `0 fail`, and `301 expect() calls`. Both Stage 1 items remain `schemaMode: "strict"`.

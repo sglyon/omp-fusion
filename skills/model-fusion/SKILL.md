@@ -46,7 +46,7 @@ Capture both item identities before handling the response. A settled success or 
 
 Enter Stage 2 only after both stage-one roles have settled successfully with valid structured results. Do not spawn the synthesizer while either role is pending, acknowledged but unsettled, failed, or schema-invalid.
 
-If either role fails, stop before Stage 2. Render the surviving complete report without rewriting its substance, followed by the tool-reported failure under the failed role's heading. Identify the failed role explicitly. If both fail, render both attributed tool-reported failures. Never reconstruct a missing report, infer consensus from one report, retry a role, or substitute host judgment.
+If either role fails or is schema-invalid, stop before Stage 2. A schema-invalid role uses the same attributed failure rendering as a failed role. Render any surviving complete report without rewriting its substance, followed by the tool-reported failure under the failed or schema-invalid role's heading. Identify that role explicitly. If both fail or are schema-invalid, render both attributed tool-reported failures. Never reconstruct a missing report, infer consensus from one report, retry a role, or substitute host judgment.
 
 Use these stage-one attribution headings for failure output:
 

@@ -15,10 +15,11 @@ function frontmatter(document: string): Record<string, unknown> {
 describe("fusion workflows", () => {
   test("opinion issues one exact two-item task batch", async () => {
     const skill = await text("skills/model-opinion/SKILL.md");
-    const batchBlock = /```yaml\n([\s\S]*?)\n```/.exec(skill);
+    const batchBlocks = [...skill.matchAll(/```yaml\n([\s\S]*?)\n```/g)];
+    expect(batchBlocks).toHaveLength(1);
 
-    expect(batchBlock).not.toBeNull();
-    expect(YAML.parse(batchBlock![1])).toEqual({
+    expect(batchBlocks[0]).toBeDefined();
+    expect(YAML.parse(batchBlocks[0]![1])).toEqual({
       context: "sharedContext",
       tasks: [
         {
@@ -35,12 +36,26 @@ describe("fusion workflows", () => {
         },
       ],
     });
+    expect(batchBlocks[0]![1].match(/schemaMode: "strict"/g)).toHaveLength(2);
+    expect(skill.match(/schemaMode: "strict"/g)).toHaveLength(2);
     expect(skill).not.toContain("outputSchema");
     expect(skill).toContain("declared output schema");
     expect(skill).toContain("identical request text");
     expect(skill).toContain("shared repository context");
     expect(skill).toContain("Do not invoke `write`, `edit`, or `bash`");
     expect(skill).toContain("Do not grant or request write-capable tools");
+  });
+
+  test("opinion preserves both invocation forms byte-for-byte and stops on empty input", async () => {
+    const skill = await text("skills/model-opinion/SKILL.md");
+
+    expect(skill).toContain("For `/opinion`, use the command arguments unchanged");
+    expect(skill).toContain(
+      "For natural-language activation, use the full user request unchanged",
+    );
+    expect(skill).toContain("Trim `request` only to test whether it is empty or whitespace-only");
+    expect(skill).toContain("Preserve the selected `request` byte-for-byte thereafter");
+    expect(skill).toContain("stop before the `task` call");
   });
 
   test("opinion waits for both inline or asynchronous settlements", async () => {
@@ -65,6 +80,18 @@ describe("fusion workflows", () => {
     expect(skill).toContain("`reasoning`, `evidence`, and `risks`");
     expect(skill).toContain("Process fields in this order: recommendation, reasoning, evidence, risks, confidence");
     expect(skill).toContain("`(reference, finding)` pair");
+    expect(skill).toContain(`Architect reasoning: [A, A]
+Builder reasoning: [A]
+
+Agreement
+- reasoning: A
+
+Divergence
+- reasoning [Architect]: A`);
+    expect(skill).toContain(`- recommendation [Architect]: <exact Architect recommendation>
+- recommendation [Builder]: <exact Builder recommendation>`);
+    expect(skill).toContain(`- confidence [Architect]: <exact Architect confidence>
+- confidence [Builder]: <exact Builder confidence>`);
   });
 
   test("opinion preserves attribution without host synthesis", async () => {
@@ -90,6 +117,9 @@ describe("fusion workflows", () => {
     expect(metadata.description).toContain("compare model opinions");
     expect(metadata.description).toContain("independent Fable/Sol perspectives");
     expect(metadata.description).toContain("side-by-side analysis");
+    expect(metadata.description).toContain("two independent model perspectives");
+    expect(metadata.description).toContain("read-only side-by-side Fable/Sol analysis");
+    expect(metadata.description).toContain("without synthesis or winner selection");
   });
 
   test("opinion command is a thin skill adapter", async () => {
@@ -152,6 +182,10 @@ Read and follow \`skill://model-opinion\` for this request:
     expect(skill).toContain("surviving complete report");
     expect(skill).toContain("tool-reported failure");
     expect(skill).toContain("failed role");
+    expect(skill).toContain("If either role fails or is schema-invalid, stop before Stage 2");
+    expect(skill).toContain(
+      "A schema-invalid role uses the same attributed failure rendering as a failed role",
+    );
   });
 
   test("fusion starts one fresh strict synthesizer with a named lossless envelope", async () => {
