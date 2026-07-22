@@ -1,5 +1,5 @@
 ---
-name: fusion-synthesizer
+name: omp-fusion-synthesizer
 description: Reconcile two completed structured fusion reports supplied in the task while preserving attribution and avoiding duplicate investigation.
 tools: read
 model: anthropic/claude-fable-5

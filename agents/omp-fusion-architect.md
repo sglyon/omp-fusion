@@ -1,5 +1,5 @@
 ---
-name: fusion-architect
+name: omp-fusion-architect
 description: Inspect architecture, constraints, failure modes, and long-horizon tradeoffs for a proposed change without implementing it.
 tools: read, grep, glob
 model: anthropic/claude-fable-5

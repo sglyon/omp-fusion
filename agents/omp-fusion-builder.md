@@ -1,5 +1,5 @@
 ---
-name: fusion-builder
+name: omp-fusion-builder
 description: Independently assess executability, minimal diff, runtime consequences, and verification for a proposed change without implementing it.
 tools: read, grep, glob
 model: openai-codex/gpt-5.6-sol

@@ -1,5 +1,5 @@
 ---
-name: fusion-gate-designer
+name: omp-fusion-gate-designer
 description: Translate an implementation request into explicit observable acceptance criteria and candidate safe probes without implementing the change.
 tools: read, grep, glob
 model: anthropic/claude-fable-5

@@ -13,22 +13,58 @@ function frontmatter(document: string): Record<string, unknown> {
 }
 
 describe("fusion workflows", () => {
-  test("opinion fans out to two read-only model roles", async () => {
+  test("opinion issues one exact two-item task batch", async () => {
     const skill = await text("skills/model-opinion/SKILL.md");
+    const batchBlock = /```yaml\n([\s\S]*?)\n```/.exec(skill);
 
-    expect(skill).toContain("fusion-architect");
-    expect(skill).toContain("fusion-builder");
-    expect(skill).toContain("one task batch");
+    expect(batchBlock).not.toBeNull();
+    expect(YAML.parse(batchBlock![1])).toEqual({
+      context: "sharedContext",
+      tasks: [
+        {
+          name: "ArchitectOpinion",
+          agent: "omp-fusion-architect",
+          task: "request",
+          schemaMode: "strict",
+        },
+        {
+          name: "BuilderOpinion",
+          agent: "omp-fusion-builder",
+          task: "request",
+          schemaMode: "strict",
+        },
+      ],
+    });
+    expect(skill).not.toContain("outputSchema");
+    expect(skill).toContain("declared output schema");
     expect(skill).toContain("identical request text");
     expect(skill).toContain("shared repository context");
-    expect(skill.match(/schemaMode: "strict"/g)).toHaveLength(2);
-    expect(skill.match(/^\s+task: request$/gm)).toHaveLength(2);
     expect(skill).toContain("Do not invoke `write`, `edit`, or `bash`");
     expect(skill).toContain("Do not grant or request write-capable tools");
+  });
 
-    for (const field of ["recommendation", "reasoning", "evidence", "risks", "confidence"]) {
-      expect(skill).toContain(field);
-    }
+  test("opinion waits for both inline or asynchronous settlements", async () => {
+    const skill = await text("skills/model-opinion/SKILL.md");
+
+    expect(skill).toContain("spawn acknowledgement is not a result");
+    expect(skill).toContain("job ID to role");
+    expect(skill).toContain("inline");
+    expect(skill).toContain("`async-result`");
+    expect(skill).toContain("both items have settled");
+    expect(skill).toContain("Never issue a second `task` call");
+  });
+
+  test("opinion uses stable multiset comparison", async () => {
+    const skill = await text("skills/model-opinion/SKILL.md");
+
+    expect(skill).toContain("Walk Architect items in source order");
+    expect(skill).toContain("first unmatched exactly-equal Builder item");
+    expect(skill).toContain("mark that Builder item matched");
+    expect(skill).toContain("remaining unmatched Builder items in Builder source order");
+    expect(skill).toContain("role attribution");
+    expect(skill).toContain("`reasoning`, `evidence`, and `risks`");
+    expect(skill).toContain("Process fields in this order: recommendation, reasoning, evidence, risks, confidence");
+    expect(skill).toContain("`(reference, finding)` pair");
   });
 
   test("opinion preserves attribution without host synthesis", async () => {
@@ -42,7 +78,6 @@ describe("fusion workflows", () => {
     expect(skill).toContain("Do not synthesize");
     expect(skill).toContain("Do not choose a winner");
     expect(skill).toContain("without substituting host judgment");
-    expect(skill).toContain("exact string equality");
     expect(skill).toContain("identify the failed role");
   });
 
