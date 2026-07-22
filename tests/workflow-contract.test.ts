@@ -333,6 +333,14 @@ Read and follow \`skill://model-fusion\` for this request:
     expect(skill).toContain("Do not mutate repository state");
     expect(skill).toContain("Do not use custom runtime or subprocess orchestration");
   });
+  test("gate-build-verify requires implementation intent for natural-language triggers", async () => {
+    const skill = await text("skills/gate-build-verify/SKILL.md");
+
+    expect(frontmatter(skill).description).toBe(
+      'This skill should be used when the user invokes "/auto-validate" or asks to implement a change through gate-first implementation or a validator-first build, with predeclared acceptance criteria, independent verification, or a bounded correction loop.',
+    );
+  });
+
   test("gate-build-verify preserves both invocation forms and stops on empty input", async () => {
     const skill = await text("skills/gate-build-verify/SKILL.md");
 

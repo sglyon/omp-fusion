@@ -116,3 +116,21 @@ This report is included in that Task 5 commit. The final commit hash is reported
 - A verdict is green only with exact frozen IDs, all criteria true, no blockers, nonblank observations, concrete evidence, and evidence attributable to every passed criterion. Semantically empty or uncited schema-valid verdicts become failed verdicts whose exact invalidity is recorded as an attempt blocker.
 - Pre-attempt gate-design `BLOCKED` is explicitly distinct from the three-attempt loop's third-failure `INCOMPLETE`.
 - Existing successful and three-failure live-smoke contracts remain unchanged; deterministic edge contracts were verified without repeating live smoke.
+
+## Final Trigger-Safety Refinement
+
+### RED
+
+- Added the focused natural-language trigger assertion before changing the skill description.
+- `bun test tests/workflow-contract.test.ts --test-name-pattern "gate-build-verify requires implementation intent"` returned **0 pass, 1 fail**, confirming the old description allowed standalone gate-design and verification language without implementation intent (`artifact://382`).
+
+### GREEN
+
+- After narrowing the description, the same focused command returned **1 pass, 0 fail, 2 expect() calls** (`artifact://384`).
+- `bun test` returned **37 pass, 0 fail, 285 expect() calls across 2 files** (`artifact://386`).
+
+### Outcome
+
+- `/auto-validate` remains an explicit trigger.
+- Natural-language activation now requires an implementation request framed as gate-first implementation or a validator-first build; predeclared acceptance criteria, independent verification, and a bounded correction loop remain qualifying phrases within that implementation context.
+- No live smoke was run, as required for this metadata-only trigger refinement.

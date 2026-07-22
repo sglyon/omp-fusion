@@ -1,6 +1,6 @@
 ---
 name: gate-build-verify
-description: This skill should be used when the user invokes "/auto-validate", requests gate-first implementation or a validator-first build, asks for predeclared acceptance criteria or independent verification, or wants a bounded correction loop.
+description: This skill should be used when the user invokes "/auto-validate" or asks to implement a change through gate-first implementation or a validator-first build, with predeclared acceptance criteria, independent verification, or a bounded correction loop.
 ---
 
 # Gate Build Verify
