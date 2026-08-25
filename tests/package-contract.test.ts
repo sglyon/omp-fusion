@@ -6,14 +6,11 @@ import path from "node:path";
 const root = path.resolve(import.meta.dir, "..");
 const canonicalNativeIdRule =
   "Native `replyTo` is supplemental only when the tool result actually exposes the exact native message ID. Never invent a native message ID, require one to be available, or treat native `replyTo` as correlation authority.";
-const nativeIdMention =
-  /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)(?![a-z0-9])/i;
+const nativeIdMention = /native[^a-z0-9]*(?:replyto|(?:message[^a-z0-9]*)?ids?)(?![a-z0-9])/i;
 
 function expectOnlyCanonicalNativeIdRule(document: string, label: string): void {
   expect(document.split(canonicalNativeIdRule).length - 1, label).toBe(1);
-  expect(document.replace(canonicalNativeIdRule, ""), label).not.toMatch(
-    nativeIdMention,
-  );
+  expect(document.replace(canonicalNativeIdRule, ""), label).not.toMatch(nativeIdMention);
 }
 
 const expectedNames = [
@@ -604,7 +601,14 @@ const expectedOutputs: Record<FusionAgentName, object> = {
   "omp-fusion-builder": opinionOutput,
   "omp-fusion-synthesizer": {
     type: "object",
-    required: ["decision", "consensus", "architect_only", "builder_only", "rejected", "next_actions"],
+    required: [
+      "decision",
+      "consensus",
+      "architect_only",
+      "builder_only",
+      "rejected",
+      "next_actions",
+    ],
     properties: {
       decision: { type: "string" },
       consensus: { type: "array", items: { type: "string" } },
@@ -679,18 +683,27 @@ const expectedOutputs: Record<FusionAgentName, object> = {
 };
 
 async function agentDocs() {
-  const names = (await readdir(path.join(root, "agents"))).filter(name => name.endsWith(".md"));
-  return Promise.all(names.map(async file => {
-    const text = await Bun.file(path.join(root, "agents", file)).text();
-    const match = /^---\n([\s\S]*?)\n---\n([\s\S]+)$/.exec(text);
-    expect(match, file).not.toBeNull();
-    return { file, frontmatter: YAML.parse(match![1]) as Record<string, unknown>, body: match![2] };
-  }));
+  const names = (await readdir(path.join(root, "agents"))).filter((name) => name.endsWith(".md"));
+  return Promise.all(
+    names.map(async (file) => {
+      const text = await Bun.file(path.join(root, "agents", file)).text();
+      const match = /^---\n([\s\S]*?)\n---\n([\s\S]+)$/.exec(text);
+      expect(match, file).not.toBeNull();
+      return {
+        file,
+        frontmatter: YAML.parse(match![1]) as Record<string, unknown>,
+        body: match![2],
+      };
+    }),
+  );
 }
 
 function tools(frontmatter: Record<string, unknown>) {
   expect(frontmatter.tools).toBeDefined();
-  return String(frontmatter.tools).split(",").map(tool => tool.trim()).filter(Boolean);
+  return String(frontmatter.tools)
+    .split(",")
+    .map((tool) => tool.trim())
+    .filter(Boolean);
 }
 
 describe("fusion agents", () => {
@@ -701,10 +714,7 @@ describe("fusion agents", () => {
       "Native replyToken metadata is optional.",
     ]) {
       expect(() =>
-        expectOnlyCanonicalNativeIdRule(
-          `${canonicalNativeIdRule} ${allowedClaim}`,
-          allowedClaim,
-        ),
+        expectOnlyCanonicalNativeIdRule(`${canonicalNativeIdRule} ${allowedClaim}`, allowedClaim),
       ).not.toThrow();
     }
 
@@ -718,7 +728,7 @@ describe("fusion agents", () => {
 
   test("contain exactly the thirteen named agent documents", async () => {
     const docs = await agentDocs();
-    const names = docs.map(doc => doc.frontmatter.name);
+    const names = docs.map((doc) => doc.frontmatter.name);
 
     expect(docs).toHaveLength(13);
     expect(new Set(names).size).toBe(13);
@@ -730,16 +740,18 @@ describe("fusion agents", () => {
 
   test("pin the intended models and thinking levels", async () => {
     const docs = await agentDocs();
-    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const byName = new Map(docs.map((doc) => [doc.frontmatter.name, doc]));
     for (const name of expectedNames) {
       expect(byName.get(name)?.frontmatter.model, name).toBe(expectedModels[name]);
-      expect(byName.get(name)?.frontmatter["thinking-level"], name).toBe(expectedThinkingLevels[name]);
+      expect(byName.get(name)?.frontmatter["thinking-level"], name).toBe(
+        expectedThinkingLevels[name],
+      );
     }
   });
 
   test("declare exact read-only tools while OMP injects hub coordination separately", async () => {
     const docs = await agentDocs();
-    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const byName = new Map(docs.map((doc) => [doc.frontmatter.name, doc]));
     for (const name of expectedNames) {
       const doc = byName.get(name);
       expect(doc, name).toBeDefined();
@@ -749,7 +761,7 @@ describe("fusion agents", () => {
 
   test("enforces portable logical correlation across every boardroom and debate role", async () => {
     const docs = await agentDocs();
-    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const byName = new Map(docs.map((doc) => [doc.frontmatter.name, doc]));
     const boardNames = [
       "omp-fusion-board-chair",
       "omp-fusion-board-member-fable",
@@ -777,7 +789,6 @@ MSG <logical-message-id>
 IN_REPLY_TO <logical-message-id-or-none>
 TO <exact-agent-id>
 <payload>`;
-
 
     for (const name of boardNames) {
       const body = byName.get(name)?.body ?? "";
@@ -869,13 +880,10 @@ TO <exact-agent-id>
       "omp-fusion-debate-advocate-fable",
       "omp-fusion-debate-advocate-sol",
     ] as const) {
-      const output = docs.find(doc => doc.frontmatter.name === name)?.frontmatter
+      const output = docs.find((doc) => doc.frontmatter.name === name)?.frontmatter
         .output as Record<string, unknown>;
       const properties = output.properties as Record<string, unknown>;
-      const protocolMessages = properties.protocol_messages as Record<
-        string,
-        unknown
-      >;
+      const protocolMessages = properties.protocol_messages as Record<string, unknown>;
       const item = protocolMessages.items as Record<string, unknown>;
 
       expect(output.additionalProperties, name).toBe(false);
@@ -886,7 +894,7 @@ TO <exact-agent-id>
 
   test("represents early and late board failures without discarding settled evidence", async () => {
     const docs = await agentDocs();
-    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const byName = new Map(docs.map((doc) => [doc.frontmatter.name, doc]));
 
     for (const name of [
       "omp-fusion-board-member-fable",
@@ -928,9 +936,7 @@ TO <exact-agent-id>
     expect(judge.body).toContain(
       "Any pre-Round-1 default makes the overall decision `no_verdict`, including a default in only one rigorous crossed debate",
     );
-    expect(judge.body).toContain(
-      "Evaluate missing merits per debate and side",
-    );
+    expect(judge.body).toContain("Evaluate missing merits per debate and side");
     expect(judge.body).toContain("Never create placeholder claims, evidence, or concessions");
     expect(judge.body).not.toContain(
       "For `no_verdict`, return empty `strongest_affirmative`, empty `strongest_negative`, and empty `concessions`",
@@ -939,7 +945,7 @@ TO <exact-agent-id>
 
   test("declare each role's complete structured output contract", async () => {
     const docs = await agentDocs();
-    const byName = new Map(docs.map(doc => [doc.frontmatter.name, doc]));
+    const byName = new Map(docs.map((doc) => [doc.frontmatter.name, doc]));
     for (const name of expectedNames) {
       const doc = byName.get(name);
       expect(doc, name).toBeDefined();
@@ -958,9 +964,7 @@ describe("package manifest", () => {
     ] as const;
 
     for (const [commandName, skillName] of adapters) {
-      const command = await Bun.file(
-        path.join(root, "commands", `${commandName}.md`),
-      ).text();
+      const command = await Bun.file(path.join(root, "commands", `${commandName}.md`)).text();
 
       const body = /^---\n[\s\S]*?\n---\n\n([\s\S]*)$/.exec(command)?.[1];
       expect(body, commandName).toBe(
@@ -969,7 +973,7 @@ describe("package manifest", () => {
     }
   });
 
-  test("registers exactly the five intended commands", async () => {
+  test("registers the intended commands and runtime extension", async () => {
     const manifest = await Bun.file(path.join(root, "package.json")).json();
 
     expect(manifest.omp.commands).toEqual([
@@ -979,13 +983,16 @@ describe("package manifest", () => {
       "commands/boardroom.md",
       "commands/debate.md",
     ]);
+    expect(manifest.omp.extensions).toEqual(["extensions/fusion-panels.ts"]);
+    expect(manifest.version).toBe("0.2.0");
+    expect(manifest.omp.version).toBe(manifest.version);
   });
 
   test("describes the complete workflow surface", async () => {
     const manifest = await Bun.file(path.join(root, "package.json")).json();
 
     expect(manifest.omp.description).toBe(
-      "Native multi-model opinion, fusion, boardroom, debate, and independent validation workflows for Oh My Pi.",
+      "Native multi-model opinion, fusion, boardroom, debate, independent validation, and live subagent panels for Oh My Pi.",
     );
   });
 });
