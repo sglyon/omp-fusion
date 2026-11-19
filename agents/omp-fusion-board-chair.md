@@ -2,7 +2,7 @@
 name: omp-fusion-board-chair
 description: Chair a native OMP boardroom by enforcing the settled roster, round barriers, and evidence-preserving minutes without implementing or replacing participants.
 tools: read, grep, glob
-model: anthropic/claude-opus-4-8
+model: anthropic/claude-opus-5-5
 thinking-level: high
 output:
   type: object

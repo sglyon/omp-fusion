@@ -51,8 +51,8 @@ If either role fails or is schema-invalid, stop before Stage 2. A schema-invalid
 Use these stage-one attribution headings for failure output:
 
 ```text
-ARCHITECT — claude-fable-5
-BUILDER — gpt-5.6-sol
+ARCHITECT — claude-fable-5-2
+BUILDER — gpt-6.1-sol
 ```
 
 ## Stage 2 — fresh attributed synthesis
@@ -79,27 +79,27 @@ Before rendering, compare the settled synthesis with both named source results. 
 For an actual failed or invalid strict task result, render exactly this order:
 
 ```text
-SYNTHESIS — claude-fable-5
+SYNTHESIS — claude-fable-5-2
 <exact tool-reported failure>
 
-ARCHITECT — claude-fable-5
+ARCHITECT — claude-fable-5-2
 <intact Architect Stage 1 report>
 
-BUILDER — gpt-5.6-sol
+BUILDER — gpt-6.1-sol
 <intact Builder Stage 1 report>
 ```
 
 For a schema-valid settled result that violates the semantic attribution postcondition, render exactly this order:
 
 ```text
-SYNTHESIS — claude-fable-5
+SYNTHESIS — claude-fable-5-2
 INVALID SYNTHESIS — attribution postcondition violated
 - <expected source>: <claim identifier if present, otherwise exact claim string>
 
-ARCHITECT — claude-fable-5
+ARCHITECT — claude-fable-5-2
 <intact Architect Stage 1 report>
 
-BUILDER — gpt-5.6-sol
+BUILDER — gpt-6.1-sol
 <intact Builder Stage 1 report>
 ```
 

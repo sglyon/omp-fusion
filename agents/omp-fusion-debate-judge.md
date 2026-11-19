@@ -2,7 +2,7 @@
 name: omp-fusion-debate-judge
 description: Judge one quick or two crossed debate records against immutable criteria, preserving both sides and protocol failures without reconstructing missing arguments.
 tools: read, grep, glob
-model: anthropic/claude-opus-4-8
+model: anthropic/claude-opus-5-5
 thinking-level: high
 output:
   type: object

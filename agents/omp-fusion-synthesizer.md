@@ -2,7 +2,7 @@
 name: omp-fusion-synthesizer
 description: Reconcile completed architect and builder assessments supplied in context for the original request supplied in the task, preserving attribution without duplicate investigation.
 tools: read
-model: anthropic/claude-fable-5
+model: anthropic/claude-fable-5-2
 thinking-level: high
 output:
   type: object

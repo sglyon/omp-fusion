@@ -68,8 +68,8 @@ Render successful fields without rewriting their substance, in this order:
 Use these exact top-level report headings:
 
 ```text
-ARCHITECT — claude-fable-5
-BUILDER — gpt-5.6-sol
+ARCHITECT — claude-fable-5-2
+BUILDER — gpt-6.1-sol
 Agreement
 Divergence
 ```

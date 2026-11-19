@@ -555,8 +555,8 @@ Divergence
     const skill = await text("skills/model-opinion/SKILL.md");
 
     expect(skill).toContain("/opinion <question or task>");
-    expect(skill).toContain("ARCHITECT — claude-fable-5");
-    expect(skill).toContain("BUILDER — gpt-5.6-sol");
+    expect(skill).toContain("ARCHITECT — claude-fable-5-2");
+    expect(skill).toContain("BUILDER — gpt-6.1-sol");
     expect(skill).toContain("Agreement");
     expect(skill).toContain("Divergence");
     expect(skill).toContain("Do not synthesize");
@@ -723,13 +723,13 @@ Read and follow \`skill://model-opinion\` for this request:
     const skill = await text("skills/model-fusion/SKILL.md");
 
     expect(skill).toContain("actual failed or invalid strict task result");
-    expect(skill).toContain(`SYNTHESIS — claude-fable-5
+    expect(skill).toContain(`SYNTHESIS — claude-fable-5-2
 <exact tool-reported failure>
 
-ARCHITECT — claude-fable-5
+ARCHITECT — claude-fable-5-2
 <intact Architect Stage 1 report>
 
-BUILDER — gpt-5.6-sol
+BUILDER — gpt-6.1-sol
 <intact Builder Stage 1 report>`);
     expect(skill).toContain("Do not retry, repair, or author a host synthesis");
   });
@@ -737,14 +737,14 @@ BUILDER — gpt-5.6-sol
   test("fusion renders semantic attribution violations with a deterministic claim list", async () => {
     const skill = await text("skills/model-fusion/SKILL.md");
 
-    expect(skill).toContain(`SYNTHESIS — claude-fable-5
+    expect(skill).toContain(`SYNTHESIS — claude-fable-5-2
 INVALID SYNTHESIS — attribution postcondition violated
 - <expected source>: <claim identifier if present, otherwise exact claim string>
 
-ARCHITECT — claude-fable-5
+ARCHITECT — claude-fable-5-2
 <intact Architect Stage 1 report>
 
-BUILDER — gpt-5.6-sol
+BUILDER — gpt-6.1-sol
 <intact Builder Stage 1 report>`);
     expect(skill).toContain("Do not retry, repair, or author a host synthesis");
   });

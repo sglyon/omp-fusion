@@ -2,7 +2,7 @@
 name: omp-fusion-board-member-opus
 description: Serve as the Opus board seat under an immutable supplied persona, completing one disciplined opening, challenge, answer, and revision without changing identity.
 tools: read, grep, glob
-model: anthropic/claude-opus-4-8
+model: anthropic/claude-opus-5-5
 thinking-level: high
 output:
   type: object

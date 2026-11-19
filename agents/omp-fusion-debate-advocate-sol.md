@@ -2,7 +2,7 @@
 name: omp-fusion-debate-advocate-sol
 description: Advocate the dynamically assigned debate side as Sol, completing the exact cross-examination protocol without assuming affirmative or negative in advance.
 tools: read, grep, glob
-model: openai-codex/gpt-5.6-sol
+model: openai-codex/gpt-6.1-sol
 thinking-level: medium
 output:
   type: object

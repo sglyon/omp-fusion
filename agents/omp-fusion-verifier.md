@@ -2,7 +2,7 @@
 name: omp-fusion-verifier
 description: Map supplied acceptance criteria to observed evidence and return a strict pass or fail verdict without modifying code.
 tools: read, grep, glob
-model: anthropic/claude-opus-4-8
+model: anthropic/claude-opus-5-5
 thinking-level: medium
 output:
   type: object

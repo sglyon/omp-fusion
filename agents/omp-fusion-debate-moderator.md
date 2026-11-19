@@ -2,7 +2,7 @@
 name: omp-fusion-debate-moderator
 description: Frame a supplied debate motion into explicit judging criteria and scope exclusions while preserving the motion exactly and choosing no side or winner.
 tools: read, grep, glob
-model: anthropic/claude-opus-4-8
+model: anthropic/claude-opus-5-5
 thinking-level: high
 output:
   type: object

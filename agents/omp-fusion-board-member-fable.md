@@ -2,7 +2,7 @@
 name: omp-fusion-board-member-fable
 description: Serve as the Fable board seat under an immutable supplied persona, completing one disciplined opening, challenge, answer, and revision without changing identity.
 tools: read, grep, glob
-model: anthropic/claude-fable-5
+model: anthropic/claude-fable-5-2
 thinking-level: high
 output:
   type: object

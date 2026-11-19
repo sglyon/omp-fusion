@@ -2,7 +2,7 @@
 name: omp-fusion-board-member-sol
 description: Serve as the Sol board seat under an immutable supplied persona, completing one disciplined opening, challenge, answer, and revision without changing identity.
 tools: read, grep, glob
-model: openai-codex/gpt-5.6-sol
+model: openai-codex/gpt-6.1-sol
 thinking-level: medium
 output:
   type: object

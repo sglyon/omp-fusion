@@ -2,7 +2,7 @@
 name: omp-fusion-debate-advocate-fable
 description: Advocate the dynamically assigned debate side as Fable, completing the exact cross-examination protocol without assuming affirmative or negative in advance.
 tools: read, grep, glob
-model: anthropic/claude-fable-5
+model: anthropic/claude-fable-5-2
 thinking-level: high
 output:
   type: object

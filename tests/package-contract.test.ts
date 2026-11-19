@@ -47,19 +47,19 @@ const expectedTools: Record<FusionAgentName, string[]> = {
 };
 
 const expectedModels: Record<FusionAgentName, string> = {
-  "omp-fusion-architect": "anthropic/claude-fable-5",
-  "omp-fusion-builder": "openai-codex/gpt-5.6-sol",
-  "omp-fusion-gate-designer": "anthropic/claude-fable-5",
-  "omp-fusion-synthesizer": "anthropic/claude-fable-5",
-  "omp-fusion-verifier": "anthropic/claude-opus-4-8",
-  "omp-fusion-board-chair": "anthropic/claude-opus-4-8",
-  "omp-fusion-board-member-fable": "anthropic/claude-fable-5",
-  "omp-fusion-board-member-sol": "openai-codex/gpt-5.6-sol",
-  "omp-fusion-board-member-opus": "anthropic/claude-opus-4-8",
-  "omp-fusion-debate-moderator": "anthropic/claude-opus-4-8",
-  "omp-fusion-debate-advocate-fable": "anthropic/claude-fable-5",
-  "omp-fusion-debate-advocate-sol": "openai-codex/gpt-5.6-sol",
-  "omp-fusion-debate-judge": "anthropic/claude-opus-4-8",
+  "omp-fusion-architect": "anthropic/claude-fable-5-2",
+  "omp-fusion-builder": "openai-codex/gpt-6.1-sol",
+  "omp-fusion-gate-designer": "anthropic/claude-fable-5-2",
+  "omp-fusion-synthesizer": "anthropic/claude-fable-5-2",
+  "omp-fusion-verifier": "anthropic/claude-opus-5-5",
+  "omp-fusion-board-chair": "anthropic/claude-opus-5-5",
+  "omp-fusion-board-member-fable": "anthropic/claude-fable-5-2",
+  "omp-fusion-board-member-sol": "openai-codex/gpt-6.1-sol",
+  "omp-fusion-board-member-opus": "anthropic/claude-opus-5-5",
+  "omp-fusion-debate-moderator": "anthropic/claude-opus-5-5",
+  "omp-fusion-debate-advocate-fable": "anthropic/claude-fable-5-2",
+  "omp-fusion-debate-advocate-sol": "openai-codex/gpt-6.1-sol",
+  "omp-fusion-debate-judge": "anthropic/claude-opus-5-5",
 };
 
 const expectedThinkingLevels: Record<FusionAgentName, string> = {
